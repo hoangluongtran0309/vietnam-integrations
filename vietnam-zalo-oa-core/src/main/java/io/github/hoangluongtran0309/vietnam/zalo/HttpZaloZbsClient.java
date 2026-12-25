@@ -45,7 +45,7 @@ public final class HttpZaloZbsClient implements ZaloZbsClient {
                 .header("access_token", tokenManager.accessToken())
                 .POST(HttpRequest.BodyPublishers.ofString(ZaloHttpSupport.GSON.toJson(body)))
                 .build();
-        JsonObject json = ZaloHttpSupport.send(httpClient, httpRequest, "send ZBS template by phone");
-        return HttpZaloOaClient.result(json, request.phone(), "msg_id");
+        JsonObject json = ZaloHttpSupport.send(httpClient, httpRequest, ZaloOperation.SEND_ZBS_TEMPLATE);
+        return HttpZaloOaClient.result(json, ZaloOperation.SEND_ZBS_TEMPLATE, request.phone(), "msg_id");
     }
 }

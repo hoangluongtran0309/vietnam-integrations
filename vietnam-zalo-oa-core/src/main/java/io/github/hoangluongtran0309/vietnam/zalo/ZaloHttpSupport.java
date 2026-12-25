@@ -11,7 +11,9 @@ import com.google.gson.stream.JsonWriter;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.ConnectException;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -25,13 +27,15 @@ final class ZaloHttpSupport {
     private ZaloHttpSupport() {
     }
 
-    static JsonObject send(HttpClient client, HttpRequest request, String operation) {
+    static JsonObject send(HttpClient client, HttpRequest request, ZaloOperation operation) {
         final HttpResponse<String> response;
         try {
             response = client.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ZaloApiException(operation, "request interrupted; outcome may be unknown and was not retried", e);
+        } catch (ConnectException | HttpConnectTimeoutException e) {
+            throw new ZaloApiException(operation, "could not connect; the request was not sent", e);
         } catch (IOException e) {
             throw new ZaloApiException(operation, "I/O error; outcome may be unknown and was not retried", e);
         }
@@ -60,7 +64,7 @@ final class ZaloHttpSupport {
 
     static String string(JsonObject object, String name) {
         JsonElement value = object.get(name);
-        return value == null || value.isJsonNull() ? null : value.getAsString();
+        return value == null || !value.isJsonPrimitive() ? null : value.getAsString();
     }
 
     static Integer integer(JsonObject object, String name) {

@@ -13,12 +13,16 @@
 - Zalo: `ZaloWebhookEvent.idempotencyKey()` trả khóa `oaId:event_name:msg_id` và SPI `ZaloWebhookDeduplicator` để ứng
   dụng chống xử lý trùng. Thư viện không lưu khóa; mặc định mọi lần giao đều được xử lý.
 - Zalo starter: controller webhook publish event qua bean `ZaloWebhookDeduplicator`, thay được bằng bean của ứng dụng.
+- Zalo: `ZaloApiException.isRetryable()` cho biết có thể gọi lại mà không gửi trùng tin, và `isOutcomeUnknown()` cho
+  biết Zalo có thể đã xử lý request. Thư viện vẫn không tự gửi lại.
 
 ### Changed
 
 - **Breaking:** Zalo chống phát lại webhook: request ký đúng nhưng có `timestamp` lệch quá 5 phút so với đồng hồ, về
   trước hoặc về sau, không còn được chấp nhận. Mọi method `verify` của `ZaloWebhookVerifier` trả `false`,
   `ZaloWebhookRouter` ném `ZaloWebhookRejectedException` và starter trả 401.
+- Zalo: khi không đọc được response gửi tin, `ZaloApiException.operation()` trả tên thao tác gửi thay cho
+  `parse message response`.
 - Build và kiểm thử với ZXing 3.6.0. ZXing vẫn là dependency tùy chọn; bản 3.5.3 đang dùng không bắt buộc phải nâng.
 
 ### Nâng cấp từ 0.3.1

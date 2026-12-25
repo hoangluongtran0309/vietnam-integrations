@@ -51,7 +51,7 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
         form.put("app_id", appId);
         form.put("grant_type", "authorization_code");
         form.put("code_verifier", require(codeVerifier, "codeVerifier"));
-        return request(form, "Zalo OAuth code exchange");
+        return request(form, ZaloOperation.EXCHANGE_AUTHORIZATION_CODE);
     }
 
     @Override
@@ -61,7 +61,7 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
         form.put("app_id", appId);
         form.put("grant_type", "refresh_token");
         try {
-            return request(form, "Zalo OAuth token refresh");
+            return request(form, ZaloOperation.REFRESH_TOKEN);
         } catch (ZaloApiException e) {
             if (e.apiErrorCode() != null && REAUTHORIZATION_REQUIRED_ERROR_CODES.contains(e.apiErrorCode())) {
                 throw new ZaloReauthorizationRequiredException(e);
@@ -70,7 +70,7 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
         }
     }
 
-    private ZaloToken request(Map<String, String> form, String operation) {
+    private ZaloToken request(Map<String, String> form, ZaloOperation operation) {
         String body = form.entrySet().stream()
                 .map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))
                 .collect(Collectors.joining("&"));
@@ -93,7 +93,7 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
         return new ZaloToken(accessToken, newRefreshToken, expiresAt);
     }
 
-    private static String requiredJson(JsonObject json, String name, String operation) {
+    private static String requiredJson(JsonObject json, String name, ZaloOperation operation) {
         String value = ZaloHttpSupport.string(json, name);
         if (value == null || value.isBlank()) {
             throw new ZaloApiException(operation, 200, null, "missing " + name);

@@ -49,24 +49,24 @@ public final class HttpZaloOaClient implements ZaloOaClient {
                 .header("access_token", tokenManager.accessToken())
                 .POST(HttpRequest.BodyPublishers.ofString(ZaloHttpSupport.GSON.toJson(body)))
                 .build();
-        JsonObject json = ZaloHttpSupport.send(httpClient, httpRequest, "send OA consultation text");
-        return result(json, request.userId(), "message_id");
+        JsonObject json = ZaloHttpSupport.send(httpClient, httpRequest, ZaloOperation.SEND_CONSULTATION_TEXT);
+        return result(json, ZaloOperation.SEND_CONSULTATION_TEXT, request.userId(), "message_id");
     }
 
-    static ZaloMessageResult result(JsonObject response, String recipient, String idField) {
+    static ZaloMessageResult result(JsonObject response, ZaloOperation operation, String recipient, String idField) {
         if (!response.has("data") || !response.get("data").isJsonObject()) {
-            throw new ZaloApiException("parse message response", 200, null, "missing data");
+            throw new ZaloApiException(operation, 200, null, "missing data");
         }
         JsonObject data = response.getAsJsonObject("data");
         String messageId = ZaloHttpSupport.string(data, idField);
         String sentTime = ZaloHttpSupport.string(data, "sent_time");
         if (messageId == null || sentTime == null) {
-            throw new ZaloApiException("parse message response", 200, null, "missing message id or sent_time");
+            throw new ZaloApiException(operation, 200, null, "missing message id or sent_time");
         }
         try {
             return new ZaloMessageResult(messageId, recipient, Instant.ofEpochMilli(Long.parseLong(sentTime)));
         } catch (NumberFormatException e) {
-            throw new ZaloApiException("parse message response", 200, null, "invalid sent_time");
+            throw new ZaloApiException(operation, 200, null, "invalid sent_time");
         }
     }
 }

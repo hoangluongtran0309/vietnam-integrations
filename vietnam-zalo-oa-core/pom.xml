@@ -13,6 +13,10 @@
   <name>Zalo OA Core</name>
   <description>Framework-agnostic Zalo Official Account client: OAuth token lifecycle, messaging, ZNS, webhook verification.</description>
 
+  <properties>
+    <automatic.module.name>io.github.hoangluongtran0309.vietnam.zalo</automatic.module.name>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>com.google.code.gson</groupId>

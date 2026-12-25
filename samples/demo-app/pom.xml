@@ -16,6 +16,7 @@
 
   <properties>
     <maven.deploy.skip>true</maven.deploy.skip>
+    <automatic.module.name>io.github.hoangluongtran0309.vietnam.demo</automatic.module.name>
     <japicmp.skip>true</japicmp.skip>
   </properties>
 

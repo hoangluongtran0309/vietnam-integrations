@@ -8,12 +8,13 @@
 
 - Ba starter có metadata từ `spring-boot-autoconfigure-processor`, giúp Spring Boot lọc auto-configuration sớm khi khởi động.
 - SBOM CycloneDX (JSON và XML) được publish cùng từng artifact lên Maven Central.
+- Mỗi jar khai báo `Automatic-Module-Name` ổn định cho ứng dụng dùng JPMS.
 - [SECURITY.md](SECURITY.md): phiên bản được hỗ trợ và cách báo lỗ hổng kín.
 
 ### Changed
 
 - Javadoc được kiểm tra bằng doclint khi build bản phát hành.
-- Build kiểm tra tương thích API với bản phát hành trước.
+- Build kiểm tra tương thích API với bản phát hành trước và cho ra artifact tái lập được.
 
 ## [0.3.0] - 2026-11-26
 

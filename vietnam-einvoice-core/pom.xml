@@ -13,6 +13,10 @@
   <name>E-Invoice Core</name>
   <description>Provider-agnostic Vietnamese e-invoice domain model (Decree 123/2020, Circular 78/2021) and provider SPI.</description>
 
+  <properties>
+    <automatic.module.name>io.github.hoangluongtran0309.vietnam.einvoice</automatic.module.name>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>com.tngtech.archunit</groupId>

@@ -13,6 +13,10 @@
   <name>Zalo OA Spring Boot Starter</name>
   <description>Auto-configuration for the Zalo Official Account client.</description>
 
+  <properties>
+    <automatic.module.name>io.github.hoangluongtran0309.vietnam.zalo.autoconfigure</automatic.module.name>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>

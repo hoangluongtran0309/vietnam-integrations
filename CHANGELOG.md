@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Build và kiểm thử với ZXing 3.6.0. ZXing vẫn là dependency tùy chọn; bản 3.5.3 đang dùng không bắt buộc phải nâng.
+
 ## [0.3.1] - 2026-12-25
 
 Bản này không thay đổi public API so với 0.3.0.

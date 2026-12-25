@@ -49,7 +49,7 @@ Tài liệu Zalo OA/ZBS: [docs/zalo/README.md](docs/zalo/README.md).
   <dependency>
     <groupId>com.google.zxing</groupId>
     <artifactId>javase</artifactId>
-    <version>3.5.3</version>
+    <version>3.6.0</version>
   </dependency>
 </dependencies>
 ```

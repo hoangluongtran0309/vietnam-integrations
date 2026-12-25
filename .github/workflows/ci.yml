@@ -28,7 +28,24 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       - name: Build and test
-        run: ./mvnw -B verify
+        run: ./mvnw -B -Pcoverage verify
+      - name: Summarize coverage
+        if: matrix.java == '21'
+        run: |
+          awk -F, 'NR > 1 { im[$1] += $4; ic[$1] += $5; bm[$1] += $6; bc[$1] += $7 }
+            function pct(c, m) { return c + m ? sprintf("%.1f%%", 100 * c / (c + m)) : "n/a" }
+            END {
+              print "| Module | Instructions | Branches |"
+              print "|---|---|---|"
+              for (g in im) { m = g; sub(".*/", "", m); print "| " m " | " pct(ic[g], im[g]) " | " pct(bc[g], bm[g]) " |" }
+            }' coverage-report/target/site/jacoco-aggregate/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        if: matrix.java == '21'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: coverage-report/target/site/jacoco-aggregate
+          retention-days: 14
       - name: Build release artifacts and check Javadoc
         run: ./mvnw -B -Prelease -Dgpg.skip -DskipTests verify
       - name: Build samples

@@ -57,6 +57,7 @@
     <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
     <maven-surefire-plugin.version>3.2.5</maven-surefire-plugin.version>
+    <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
   </properties>
 
   <dependencyManagement>
@@ -219,6 +220,28 @@
                 <excludeArtifact>demo-app</excludeArtifact>
               </excludeArtifacts>
             </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- Coverage across all modules: mvn -Pcoverage verify. Report in coverage-report/target/site/jacoco-aggregate. -->
+    <profile>
+      <id>coverage</id>
+      <modules>
+        <module>coverage-report</module>
+      </modules>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.jacoco</groupId>
+            <artifactId>jacoco-maven-plugin</artifactId>
+            <version>${jacoco-maven-plugin.version}</version>
+            <executions>
+              <execution>
+                <id>prepare-agent</id>
+                <goals><goal>prepare-agent</goal></goals>
+              </execution>
+            </executions>
           </plugin>
         </plugins>
       </build>

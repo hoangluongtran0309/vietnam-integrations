@@ -41,7 +41,7 @@ Yêu cầu Java 17+. Với Spring Boot: Spring Boot 4.x.
   <dependency>
     <groupId>com.google.zxing</groupId>
     <artifactId>javase</artifactId>
-    <version>3.5.3</version>
+    <version>3.6.0</version>
   </dependency>
 </dependencies>
 ```

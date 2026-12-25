@@ -46,6 +46,7 @@
   <!-- The BOM does not inherit the parent, so it needs its own release profile.
        Keep plugin versions and configuration in sync with the parent pom.xml. -->
   <properties>
+    <project.build.outputTimestamp>2026-12-25T00:00:00Z</project.build.outputTimestamp>
     <central-publishing.version>0.11.0</central-publishing.version>
     <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
   </properties>

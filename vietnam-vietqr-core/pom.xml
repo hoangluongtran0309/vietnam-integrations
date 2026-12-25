@@ -13,6 +13,10 @@
   <name>VietQR Core</name>
   <description>Framework-agnostic VietQR (NAPAS EMVCo MPM) payload builder, parser and QR renderer.</description>
 
+  <properties>
+    <automatic.module.name>io.github.hoangluongtran0309.vietnam.vietqr</automatic.module.name>
+  </properties>
+
   <dependencies>
     <!-- Optional: only needed for QrImageRenderer -->
     <dependency>

@@ -13,6 +13,10 @@
   <name>VietQR Spring Boot Starter</name>
   <description>Auto-configuration for VietQR payload generation.</description>
 
+  <properties>
+    <automatic.module.name>io.github.hoangluongtran0309.vietnam.vietqr.autoconfigure</automatic.module.name>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>

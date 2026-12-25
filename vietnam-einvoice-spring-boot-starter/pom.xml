@@ -13,6 +13,10 @@
   <name>E-Invoice Spring Boot Starter</name>
   <description>Auto-configuration for Vietnamese e-invoice providers.</description>
 
+  <properties>
+    <automatic.module.name>io.github.hoangluongtran0309.vietnam.einvoice.autoconfigure</automatic.module.name>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>

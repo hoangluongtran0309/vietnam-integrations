@@ -3,6 +3,10 @@ package io.github.hoangluongtran0309.vietnam.zalo;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -16,8 +20,9 @@ class ZaloWebhookRouterTest {
     private static final String APP = "app";
     private static final String OA_1_SECRET = "webhook-secret-1";
     private static final String OA_2_SECRET = "webhook-secret-2";
+    private static final Instant SENT_AT = Instant.ofEpochMilli(1000);
 
-    private final ZaloWebhookRouter router = new ZaloWebhookRouter(registry());
+    private final ZaloWebhookRouter router = new ZaloWebhookRouter(registry(SENT_AT));
 
     @Test
     void routesSecondAccountAndVerifiesWithItsSecret() {
@@ -34,9 +39,8 @@ class ZaloWebhookRouterTest {
     void rejectsSignatureFromOtherAccount() {
         String body = fixture("user-text.json");
 
-        assertThatThrownBy(() -> router.route(bytes(body), signature(body, APP, OA_1_SECRET)))
-                .isInstanceOf(ZaloWebhookRejectedException.class)
-                .hasMessageContaining("signature");
+        assertRejected(router, body, signature(body, APP, OA_1_SECRET), ZaloWebhookRejectionReason.INVALID_SIGNATURE);
+        assertRejected(router, body, null, ZaloWebhookRejectionReason.INVALID_SIGNATURE);
     }
 
     @Test
@@ -45,14 +49,45 @@ class ZaloWebhookRouterTest {
         String unknownAccount = knownBody.replace("\"oa_id\":\"oa-2\"", "\"oa_id\":\"oa-unknown\"");
         String otherApplication = knownBody.replace("\"app_id\":\"app\"", "\"app_id\":\"other-app\"");
 
-        assertThatThrownBy(() -> router.route(
-                bytes(unknownAccount), signature(unknownAccount, APP, OA_2_SECRET)))
-                .isInstanceOf(ZaloWebhookRejectedException.class)
-                .hasMessageContaining("not configured");
-        assertThatThrownBy(() -> router.route(
-                bytes(otherApplication), signature(otherApplication, "other-app", OA_2_SECRET)))
-                .isInstanceOf(ZaloWebhookRejectedException.class)
-                .hasMessageContaining("app_id");
+        assertRejected(router, unknownAccount, signature(unknownAccount, APP, OA_2_SECRET),
+                ZaloWebhookRejectionReason.UNKNOWN_ACCOUNT);
+        assertRejected(router, otherApplication, signature(otherApplication, "other-app", OA_2_SECRET),
+                ZaloWebhookRejectionReason.APP_ID_MISMATCH);
+    }
+
+    @Test
+    void rejectsReplayOnceTheDefaultToleranceHasPassed() {
+        String body = fixture("user-text.json");
+        String signature = signature(body, APP, OA_2_SECRET);
+        Duration tolerance = ZaloWebhookVerifier.DEFAULT_TIMESTAMP_TOLERANCE;
+
+        assertThat(new ZaloWebhookRouter(registry(SENT_AT.plus(tolerance))).route(bytes(body), signature))
+                .isInstanceOf(UserTextMessageEvent.class);
+        assertRejected(new ZaloWebhookRouter(registry(SENT_AT.plus(tolerance).plusMillis(1))), body, signature,
+                ZaloWebhookRejectionReason.TIMESTAMP_OUT_OF_TOLERANCE);
+        assertRejected(new ZaloWebhookRouter(registry(SENT_AT.minus(tolerance).minusMillis(1))), body, signature,
+                ZaloWebhookRejectionReason.TIMESTAMP_OUT_OF_TOLERANCE);
+    }
+
+    @Test
+    void usesConfiguredToleranceAndRejectsZero() {
+        String body = fixture("user-text.json");
+        ZaloOaRegistry oneHourLater = registry(SENT_AT.plus(Duration.ofHours(1)));
+
+        assertThat(new ZaloWebhookRouter(oneHourLater, Duration.ofHours(1))
+                .route(bytes(body), signature(body, APP, OA_2_SECRET)))
+                .isInstanceOf(UserTextMessageEvent.class);
+        assertThatThrownBy(() -> new ZaloWebhookRouter(oneHourLater, Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("timestampTolerance");
+    }
+
+    @Test
+    void reportsTheTimestampOnlyForAuthenticRequests() {
+        String body = fixture("user-text.json");
+        ZaloWebhookRouter muchLater = new ZaloWebhookRouter(registry(SENT_AT.plus(Duration.ofDays(1))));
+
+        assertRejected(muchLater, body, "mac=bad", ZaloWebhookRejectionReason.INVALID_SIGNATURE);
     }
 
     @Test
@@ -78,7 +113,8 @@ class ZaloWebhookRouterTest {
                 .replace("\"sender\":{\"id\":\"user-2\"}", "\"sender\":{\"id\":\"oa-1\"}");
 
         assertThatThrownBy(() -> router.route(bytes(body), signature(body, APP, OA_2_SECRET)))
-                .isInstanceOf(ZaloWebhookRejectedException.class)
+                .isInstanceOfSatisfying(ZaloWebhookRejectedException.class, exception ->
+                        assertThat(exception.reason()).isEqualTo(ZaloWebhookRejectionReason.UNKNOWN_ACCOUNT))
                 .hasMessageContaining("exactly one");
     }
 
@@ -109,11 +145,20 @@ class ZaloWebhookRouterTest {
                 .hasMessageContaining("missing-secret");
     }
 
-    private static ZaloOaRegistry registry() {
+    private static void assertRejected(ZaloWebhookRouter router, String body, String signature,
+                                       ZaloWebhookRejectionReason reason) {
+        assertThatThrownBy(() -> router.route(bytes(body), signature))
+                .isInstanceOfSatisfying(ZaloWebhookRejectedException.class, exception ->
+                        assertThat(exception.reason()).isEqualTo(reason));
+    }
+
+    private static ZaloOaRegistry registry(Instant now) {
         return ZaloOaRegistry.builder(List.of(
                         new ZaloAccountConfig("first", APP, "app-secret", "oa-1", OA_1_SECRET),
                         new ZaloAccountConfig("second", APP, "app-secret", "oa-2", OA_2_SECRET)),
-                new InMemoryZaloTokenStore()).build();
+                new InMemoryZaloTokenStore())
+                .clock(Clock.fixed(now, ZoneOffset.UTC))
+                .build();
     }
 
     private static byte[] bytes(String body) {

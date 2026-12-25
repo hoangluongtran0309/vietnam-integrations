@@ -32,6 +32,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 import javax.sql.DataSource;
 import java.net.http.HttpClient;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -104,7 +105,7 @@ public class ZaloOaAutoConfiguration {
     @ConditionalOnProperty(prefix = "vietnam.zalo-oa", name = "webhook.enabled", havingValue = "true")
     ZaloWebhookRouter zaloWebhookRouter(ZaloOaRegistry registry, ZaloOaProperties properties) {
         validateWebhookSecrets(properties);
-        return new ZaloWebhookRouter(registry);
+        return new ZaloWebhookRouter(registry, timestampTolerance(properties));
     }
 
     @Bean
@@ -194,6 +195,14 @@ public class ZaloOaAutoConfiguration {
             throw new ZaloException("vietnam.zalo-oa.oa-secret-key is required when "
                     + "vietnam.zalo-oa.webhook.enabled=true");
         }
+    }
+
+    private static Duration timestampTolerance(ZaloOaProperties properties) {
+        Duration tolerance = properties.getWebhook().getTimestampTolerance();
+        if (tolerance == null || tolerance.isZero() || tolerance.isNegative()) {
+            throw new ZaloException("vietnam.zalo-oa.webhook.timestamp-tolerance must be positive");
+        }
+        return tolerance;
     }
 
     private static void validateTimeouts(ZaloOaProperties properties) {

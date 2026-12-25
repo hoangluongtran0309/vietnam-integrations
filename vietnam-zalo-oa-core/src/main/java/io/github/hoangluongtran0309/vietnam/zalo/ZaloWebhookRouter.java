@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -17,35 +18,60 @@ import com.google.gson.JsonParser;
 public final class ZaloWebhookRouter {
 
     private final ZaloOaRegistry registry;
+    private final Map<String, ZaloWebhookVerifier> verifiersByOaId;
     private final ZaloWebhookParser parser;
 
+    /** Creates a router that uses {@link ZaloWebhookVerifier#DEFAULT_TIMESTAMP_TOLERANCE}. */
     public ZaloWebhookRouter(ZaloOaRegistry registry) {
+        this(registry, ZaloWebhookVerifier.DEFAULT_TIMESTAMP_TOLERANCE);
+    }
+
+    /**
+     * Creates a router with its own tolerance for webhook timestamps.
+     *
+     * @param registry accounts that can receive webhooks; its clock is the current time for the timestamp check
+     * @param timestampTolerance largest accepted difference between the webhook timestamp and the clock, in either
+     *                           direction; must be positive
+     */
+    public ZaloWebhookRouter(ZaloOaRegistry registry, Duration timestampTolerance) {
         this.registry = Objects.requireNonNull(registry, "registry");
+        Map<String, ZaloWebhookVerifier> verifiers = new LinkedHashMap<>();
         for (ZaloOa account : registry.accounts()) {
-            if (registry.accountConfig(account.alias()).oaSecretKey() == null) {
+            String oaSecretKey = registry.accountConfig(account.alias()).oaSecretKey();
+            if (oaSecretKey == null) {
                 throw new IllegalArgumentException("Webhook secret is required for Zalo account alias '"
                         + account.alias() + "'");
             }
+            verifiers.put(account.oaId(), new ZaloWebhookVerifier(
+                    account.appId(), oaSecretKey, registry.clock(), timestampTolerance));
         }
+        this.verifiersByOaId = Map.copyOf(verifiers);
         this.parser = new ZaloWebhookParser();
     }
 
-    /** Routes and authenticates the exact request body bytes. */
+    /**
+     * Routes and authenticates the exact request body bytes.
+     *
+     * @throws ZaloWebhookRejectedException if the request cannot be authenticated or its timestamp is not recent
+     * @throws IllegalArgumentException if the body is not a readable webhook
+     */
     public ZaloWebhookEvent route(byte[] rawBody, String signatureHeader) {
         String decodedBody = decodeUtf8(rawBody);
         WebhookEnvelope envelope = envelope(decodedBody);
         ZaloOa account = resolveAccount(envelope);
-        ZaloAccountConfig config = registry.accountConfig(account.alias());
 
         if (!account.appId().equals(envelope.appId())) {
-            throw rejected("Webhook app_id does not match the routed Official Account");
+            throw new ZaloWebhookRejectedException(ZaloWebhookRejectionReason.APP_ID_MISMATCH,
+                    "Webhook app_id does not match the routed Official Account");
         }
-        if (config.oaSecretKey() == null) {
-            throw rejected("Webhook secret is not configured for the routed Official Account");
+        ZaloWebhookVerifier verifier = verifiersByOaId.get(account.oaId());
+        if (!verifier.hasValidSignature(decodedBody, envelope.timestamp(), signatureHeader)) {
+            throw new ZaloWebhookRejectedException(ZaloWebhookRejectionReason.INVALID_SIGNATURE,
+                    "Webhook signature is invalid");
         }
-        ZaloWebhookVerifier verifier = new ZaloWebhookVerifier(account.appId(), config.oaSecretKey());
-        if (!verifier.verify(decodedBody, verifier.timestamp(decodedBody), signatureHeader)) {
-            throw rejected("Webhook signature is invalid");
+        if (!verifier.isWithinTolerance(envelope.timestamp())) {
+            throw new ZaloWebhookRejectedException(ZaloWebhookRejectionReason.TIMESTAMP_OUT_OF_TOLERANCE,
+                    "Webhook timestamp is outside the accepted tolerance");
         }
         return parser.parse(decodedBody, account.oaId());
     }
@@ -53,7 +79,8 @@ public final class ZaloWebhookRouter {
     private ZaloOa resolveAccount(WebhookEnvelope envelope) {
         if (envelope.oaId() != null) {
             return registry.findByOaId(envelope.oaId())
-                    .orElseThrow(() -> rejected("Webhook Official Account is not configured"));
+                    .orElseThrow(() -> new ZaloWebhookRejectedException(ZaloWebhookRejectionReason.UNKNOWN_ACCOUNT,
+                            "Webhook Official Account is not configured"));
         }
 
         // TODO(v0.2): verify OA id nằm ở sender hay recipient cho từng event, và OA Secret Key là theo OA hay
@@ -62,7 +89,8 @@ public final class ZaloWebhookRouter {
         addMatch(matches, envelope.senderId());
         addMatch(matches, envelope.recipientId());
         if (matches.size() != 1) {
-            throw rejected("Webhook must match exactly one configured Official Account");
+            throw new ZaloWebhookRejectedException(ZaloWebhookRejectionReason.UNKNOWN_ACCOUNT,
+                    "Webhook must match exactly one configured Official Account");
         }
         return matches.values().iterator().next();
     }
@@ -80,10 +108,11 @@ public final class ZaloWebhookRouter {
                 throw new IllegalArgumentException("Webhook body must be a JSON object");
             }
             JsonObject root = parsed.getAsJsonObject();
-            validateTimestamp(required(root, "timestamp"));
+            String timestamp = required(root, "timestamp");
+            ZaloWebhookVerifier.epochMillis(timestamp);
             return new WebhookEnvelope(
                     required(root, "app_id"), optional(root, "oa_id"),
-                    nested(root, "sender", "id"), nested(root, "recipient", "id"));
+                    nested(root, "sender", "id"), nested(root, "recipient", "id"), timestamp);
         } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
             throw new IllegalArgumentException("Webhook body is not valid JSON", e);
         }
@@ -107,14 +136,6 @@ public final class ZaloWebhookRouter {
         return value == null || value.isJsonNull() ? null : value.getAsString();
     }
 
-    private static void validateTimestamp(String timestamp) {
-        try {
-            Long.parseLong(timestamp);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Webhook timestamp is not epoch milliseconds", e);
-        }
-    }
-
     private static String decodeUtf8(byte[] rawBody) {
         Objects.requireNonNull(rawBody, "rawBody");
         try {
@@ -128,10 +149,7 @@ public final class ZaloWebhookRouter {
         }
     }
 
-    private static ZaloWebhookRejectedException rejected(String message) {
-        return new ZaloWebhookRejectedException(message);
-    }
-
-    private record WebhookEnvelope(String appId, String oaId, String senderId, String recipientId) {
+    private record WebhookEnvelope(
+            String appId, String oaId, String senderId, String recipientId, String timestamp) {
     }
 }

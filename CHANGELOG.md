@@ -4,9 +4,27 @@
 
 ## [Unreleased]
 
+### Added
+
+- Zalo: `ZaloWebhookVerifier` có constructor nhận `Clock` và dung sai timestamp; `ZaloWebhookRouter` có constructor nhận
+  dung sai và dùng đồng hồ của `ZaloOaRegistry`. Dung sai phải lớn hơn 0.
+- Zalo starter: property `vietnam.zalo-oa.webhook.timestamp-tolerance`, mặc định `5m`.
+- Zalo: `ZaloWebhookRejectedException.reason()` cho biết lý do từ chối qua enum `ZaloWebhookRejectionReason`.
+
 ### Changed
 
+- **Breaking:** Zalo chống phát lại webhook: request ký đúng nhưng có `timestamp` lệch quá 5 phút so với đồng hồ, về
+  trước hoặc về sau, không còn được chấp nhận. Mọi method `verify` của `ZaloWebhookVerifier` trả `false`,
+  `ZaloWebhookRouter` ném `ZaloWebhookRejectedException` và starter trả 401.
 - Build và kiểm thử với ZXing 3.6.0. ZXing vẫn là dependency tùy chọn; bản 3.5.3 đang dùng không bắt buộc phải nâng.
+
+### Nâng cấp từ 0.3.1
+
+- Đồng bộ đồng hồ máy chủ bằng NTP. Máy chủ lệch giờ quá dung sai sẽ từ chối mọi webhook.
+- Code gọi `new ZaloWebhookVerifier(appId, oaSecretKey)` với payload cũ, ví dụ trong test hoặc công cụ xử lý lại, cần
+  dùng constructor mới và truyền `Clock` đặt tại thời điểm của payload.
+- Nếu cần nhận webhook đến muộn hơn 5 phút, tăng `vietnam.zalo-oa.webhook.timestamp-tolerance` hoặc truyền dung sai
+  lớn hơn cho verifier và router.
 
 ## [0.3.1] - 2026-12-25
 

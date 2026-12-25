@@ -55,11 +55,12 @@ class ZaloWebhookCaptureFilterTest {
     @Test
     void capturesSuccessfulRejectedAndInvalidUtf8WebhooksWithoutChangingControllerBehavior() throws Exception {
         MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(applicationContext).addFilters(filter).build();
+        String timestamp = Long.toString(System.currentTimeMillis());
         String body = "{\"app_id\":\"capture-app\",\"oa_id\":\"capture-oa\","
                 + "\"sender\":{\"id\":\"real-user-id\"},\"recipient\":{\"id\":\"capture-oa\"},"
                 + "\"event_name\":\"user_send_text\",\"message\":{\"msg_id\":\"real-message-id\","
-                + "\"text\":\"Nội dung bí mật 👋\"},\"timestamp\":\"1000\"}";
-        String validSignature = signature(body, "test-oa-secret", "1000");
+                + "\"text\":\"Nội dung bí mật 👋\"},\"timestamp\":\"" + timestamp + "\"}";
+        String validSignature = signature(body, "test-oa-secret", timestamp);
 
         mockMvc.perform(post("/webhooks/zalo").contentType("application/json;charset=UTF-8")
                         .header("X-ZEvent-Signature", validSignature).content(body))
@@ -74,7 +75,7 @@ class ZaloWebhookCaptureFilterTest {
         String oversized = body.substring(0, body.length() - 1) + ",\"padding\":\""
                 + "x".repeat(ZaloWebhookCaptureFilter.MAX_CAPTURE_BYTES) + "\"}";
         mockMvc.perform(post("/webhooks/zalo").contentType("application/json")
-                        .header("X-ZEvent-Signature", signature(oversized, "test-oa-secret", "1000"))
+                        .header("X-ZEvent-Signature", signature(oversized, "test-oa-secret", timestamp))
                         .content(oversized))
                 .andExpect(status().isOk());
 

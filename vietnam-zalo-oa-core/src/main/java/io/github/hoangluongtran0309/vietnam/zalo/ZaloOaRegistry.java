@@ -28,6 +28,7 @@ public final class ZaloOaRegistry {
     private final Map<String, ZaloAccountConfig> configsByAlias;
     private final Map<String, ZaloOAuthClient> oauthClientsByAlias;
     private final ZaloOa defaultOa;
+    private final Clock clock;
 
     private ZaloOaRegistry(Builder builder) {
         List<ZaloAccountConfig> configs = validate(builder);
@@ -64,6 +65,7 @@ public final class ZaloOaRegistry {
         this.configsByAlias = Collections.unmodifiableMap(accountConfigs);
         this.oauthClientsByAlias = Collections.unmodifiableMap(accountOauthClients);
         this.defaultOa = resolveDefault(builder.defaultAccount, aliases, orderedAccounts);
+        this.clock = builder.clock;
     }
 
     public static Builder builder() {
@@ -109,6 +111,10 @@ public final class ZaloOaRegistry {
 
     ZaloOAuthClient oauthClient(String alias) {
         return oauthClientsByAlias.get(alias);
+    }
+
+    Clock clock() {
+        return clock;
     }
 
     private ZaloException unknown(String lookup, String value) {
@@ -229,6 +235,7 @@ public final class ZaloOaRegistry {
             return this;
         }
 
+        /** Sets the clock for token expiry and for the timestamp check of {@link ZaloWebhookRouter}. */
         public Builder clock(Clock clock) {
             this.clock = clock;
             return this;

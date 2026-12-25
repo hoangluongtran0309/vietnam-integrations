@@ -1,5 +1,6 @@
 package io.github.hoangluongtran0309.vietnam.zalo.autoconfigure;
 
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookVerifier;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -13,6 +14,12 @@ class ZaloOaPropertiesTest {
     @Test
     void usesFifteenSecondJdbcLockTimeoutByDefault() {
         assertThat(new ZaloOaProperties().getJdbc().getLockTimeout()).isEqualTo(Duration.ofSeconds(15));
+    }
+
+    @Test
+    void usesTheSameDefaultTimestampToleranceAsTheVerifier() {
+        assertThat(new ZaloOaProperties().getWebhook().getTimestampTolerance())
+                .isEqualTo(ZaloWebhookVerifier.DEFAULT_TIMESTAMP_TOLERANCE);
     }
 
     @Test

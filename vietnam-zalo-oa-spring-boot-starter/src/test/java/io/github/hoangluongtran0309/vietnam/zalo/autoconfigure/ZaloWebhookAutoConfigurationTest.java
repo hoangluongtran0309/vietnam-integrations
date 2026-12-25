@@ -4,9 +4,14 @@ import io.github.hoangluongtran0309.vietnam.zalo.InMemoryZaloTokenStore;
 import io.github.hoangluongtran0309.vietnam.zalo.UnknownZaloWebhookEvent;
 import io.github.hoangluongtran0309.vietnam.zalo.UserTextMessageEvent;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloAccountConfig;
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloException;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloOaRegistry;
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRejectedException;
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRejectionReason;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRouter;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.web.context.servlet.AnnotationConfigServletWebApplicationContext;
@@ -19,17 +24,23 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ZaloWebhookAutoConfigurationTest {
 
     private static final String WEBHOOK_PATH = "/webhooks/zalo";
+    private static final Instant SENT_AT = Instant.ofEpochMilli(1000);
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner(
             WebApplicationContextRunner.withMockServletContext(AnnotationConfigServletWebApplicationContext::new))
@@ -94,6 +105,36 @@ class ZaloWebhookAutoConfigurationTest {
     }
 
     @Test
+    void routerUsesTheApplicationClockAndConfiguredTolerance() {
+        String body = userTextBody("oa");
+        String signature = signature(body, "oa-secret", "1000");
+        WebApplicationContextRunner tenMinutesLater = runner
+                .withBean(Clock.class, () -> Clock.fixed(SENT_AT.plus(Duration.ofMinutes(10)), ZoneOffset.UTC))
+                .withPropertyValues("vietnam.zalo-oa.webhook.enabled=true",
+                        "vietnam.zalo-oa.oa-secret-key=oa-secret");
+
+        tenMinutesLater.run(ctx -> assertThatThrownBy(() -> ctx.getBean(ZaloWebhookRouter.class)
+                .route(body.getBytes(StandardCharsets.UTF_8), signature))
+                .isInstanceOfSatisfying(ZaloWebhookRejectedException.class, exception -> assertThat(exception.reason())
+                        .isEqualTo(ZaloWebhookRejectionReason.TIMESTAMP_OUT_OF_TOLERANCE)));
+        tenMinutesLater.withPropertyValues("vietnam.zalo-oa.webhook.timestamp-tolerance=10m")
+                .run(ctx -> assertThat(ctx.getBean(ZaloWebhookRouter.class)
+                        .route(body.getBytes(StandardCharsets.UTF_8), signature))
+                        .isInstanceOf(UserTextMessageEvent.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-5m"})
+    void failsFastWhenTimestampToleranceIsNotPositive(String tolerance) {
+        runner.withPropertyValues("vietnam.zalo-oa.webhook.enabled=true",
+                        "vietnam.zalo-oa.oa-secret-key=oa-secret",
+                        "vietnam.zalo-oa.webhook.timestamp-tolerance=" + tolerance)
+                .run(ctx -> assertThat(ctx).hasFailed().getFailure().rootCause()
+                        .isInstanceOf(ZaloException.class)
+                        .hasMessageContaining("vietnam.zalo-oa.webhook.timestamp-tolerance"));
+    }
+
+    @Test
     void controllerRoutesSecondAccountAndPublishesTypedEvent() throws Exception {
         String body = userTextBody("oa-2");
         AtomicReference<Object> published = new AtomicReference<>();
@@ -115,6 +156,19 @@ class ZaloWebhookAutoConfigurationTest {
         mockMvc.perform(signedRequest(body, "oa-secret-1"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(emptyBody());
+    }
+
+    @Test
+    void controllerRejectsReplayedRequestWithoutPublishingItAgain() throws Exception {
+        String body = userTextBody("oa-2");
+        AtomicReference<Object> published = new AtomicReference<>();
+
+        mockMvc(published::set, SENT_AT.plus(Duration.ofMinutes(6)))
+                .perform(signedRequest(body, "oa-secret-2"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(emptyBody());
+
+        assertThat(published.get()).isNull();
     }
 
     @Test
@@ -195,10 +249,14 @@ class ZaloWebhookAutoConfigurationTest {
     }
 
     private static MockMvc mockMvc(ApplicationEventPublisher publisher) {
+        return mockMvc(publisher, SENT_AT);
+    }
+
+    private static MockMvc mockMvc(ApplicationEventPublisher publisher, Instant now) {
         ZaloOaRegistry registry = ZaloOaRegistry.builder(List.of(
                         new ZaloAccountConfig("first", "app", "app-secret", "oa-1", "oa-secret-1"),
                         new ZaloAccountConfig("second", "app", "app-secret", "oa-2", "oa-secret-2")),
-                new InMemoryZaloTokenStore()).build();
+                new InMemoryZaloTokenStore()).clock(Clock.fixed(now, ZoneOffset.UTC)).build();
         ZaloWebhookController controller = new ZaloWebhookController(new ZaloWebhookRouter(registry), publisher);
         return MockMvcBuilders.standaloneSetup(controller).build();
     }

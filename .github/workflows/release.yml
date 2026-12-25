@@ -28,11 +28,14 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
 
+      - name: Check release notes
+        run: ./scripts/release-notes.sh "${GITHUB_REF_NAME#v}"
+
       - name: Set version from tag
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          ./mvnw -B versions:set -DnewVersion="$VERSION" -DprocessAllModules -DgenerateBackupPoms=false
-          ./mvnw -B -f vietnam-bom/pom.xml versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+          ./mvnw -B versions:set -DnewVersion="$VERSION" -DprocessAllModules -DgenerateBackupPoms=false -DupdateBuildOutputTimestampPolicy=never
+          ./mvnw -B -f vietnam-bom/pom.xml versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false -DupdateBuildOutputTimestampPolicy=never
 
       - name: Publish
         run: ./mvnw -B -Prelease deploy
@@ -41,3 +44,22 @@ jobs:
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+  github-release:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Create GitHub Release
+        run: |
+          ./scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+          options=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" "${options[@]}"
+        env:
+          GH_TOKEN: ${{ github.token }}

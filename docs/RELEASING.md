@@ -19,7 +19,8 @@
 
 1. Cập nhật `CHANGELOG.md` qua PR (`main` được bảo vệ, xem [CONTRIBUTING.md](../CONTRIBUTING.md#quy-trình-pr)), merge, rồi `git pull` để tag đúng commit trên `main`.
 2. `git tag v0.3.0 && git push origin v0.3.0`
-3. Workflow `release.yml` sẽ set version theo tag, ký, và publish.
+3. Workflow `release.yml` kiểm tra `CHANGELOG.md` có mục của version, set version theo tag, ký, publish kèm SBOM, rồi
+   tạo GitHub Release từ mục đó.
 4. Kiểm tra trên Central Portal; artifact xuất hiện trên search.maven.org sau vài phút đến vài giờ.
 
 ## Thử local (không publish)
@@ -51,9 +52,8 @@ Chỉ coi bước này hoàn tất khi script in `SMOKE TEST OK <version>`.
 
 ## Sau khi phát hành
 
-1. Tạo GitHub Release từ tag. Lấy mục tương ứng trong `CHANGELOG.md`. Đổi các liên kết tương đối
-   sang `https://github.com/hoangluongtran0309/vietnam-integrations/blob/v<version>/...` vì chúng bị hỏng
-   trên trang Release.
+1. Kiểm tra GitHub Release do workflow tạo. Xem trước nội dung bằng `./scripts/release-notes.sh <version>`.
+   Xóa các mục `<excludes>` của `japicmp-maven-plugin` trong `pom.xml` nếu có.
 2. Cập nhật badge, bảng Trạng thái và ví dụ cài đặt trong `README.md`. Cập nhật dependency mẫu trong
    `docs/*/README.md`. Nếu là bản minor mới, cập nhật bảng phiên bản được hỗ trợ trong `SECURITY.md`.
 3. Đánh dấu dòng Release tương ứng trong `docs/ROADMAP.md`.

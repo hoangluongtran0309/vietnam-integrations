@@ -7,6 +7,7 @@
 ### Added
 
 - Ba starter có metadata từ `spring-boot-autoconfigure-processor`, giúp Spring Boot lọc auto-configuration sớm khi khởi động.
+- SBOM CycloneDX (JSON và XML) được publish cùng từng artifact lên Maven Central.
 - [SECURITY.md](SECURITY.md): phiên bản được hỗ trợ và cách báo lỗ hổng kín.
 
 ### Changed

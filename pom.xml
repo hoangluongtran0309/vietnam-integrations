@@ -59,6 +59,7 @@
     <maven-surefire-plugin.version>3.2.5</maven-surefire-plugin.version>
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
     <japicmp-maven-plugin.version>1.0.0</japicmp-maven-plugin.version>
+    <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
   </properties>
 
   <dependencyManagement>
@@ -229,6 +230,18 @@
                 <arg>loopback</arg>
               </gpgArguments>
             </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.cyclonedx</groupId>
+            <artifactId>cyclonedx-maven-plugin</artifactId>
+            <version>${cyclonedx-maven-plugin.version}</version>
+            <executions>
+              <execution>
+                <id>attach-sbom</id>
+                <phase>package</phase>
+                <goals><goal>makeAggregateBom</goal></goals>
+              </execution>
+            </executions>
           </plugin>
           <plugin>
             <groupId>org.sonatype.central</groupId>

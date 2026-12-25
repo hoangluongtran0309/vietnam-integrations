@@ -45,6 +45,8 @@ public class ZaloWebhookController {
         try {
             deduplicator.handleOnce(event, () -> publisher.publishEvent(event));
         } catch (RuntimeException e) {
+            // TODO(v0.4): verify whether Zalo sends the webhook again after this response, or only when it cannot
+            // connect.
             return ResponseEntity.internalServerError().build();
         }
         return ResponseEntity.ok().build();

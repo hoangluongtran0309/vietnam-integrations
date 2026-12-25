@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+Zalo OA/ZBS vẫn là **Preview** theo [ADR-0010](docs/adr/0010-preview-releases.md). Ngoài sáu điểm đã nêu ở 0.2.0, bản
+này có thêm ba điểm chưa xác minh với OA thật: webhook Zalo gửi lại có giữ `timestamp` ban đầu hay không; Zalo có gửi
+lại webhook sau HTTP 500 hay không; mã lỗi khi vượt hạn mức gọi API. Xem
+[mức độ kiểm chứng](docs/zalo/README.md#6-mức-độ-kiểm-chứng).
+
 ### Added
 
 - Zalo: `ZaloWebhookVerifier` có constructor nhận `Clock` và dung sai timestamp; `ZaloWebhookRouter` có constructor nhận
@@ -36,7 +41,8 @@
 - Code gọi `new ZaloWebhookVerifier(appId, oaSecretKey)` với payload cũ, ví dụ trong test hoặc công cụ xử lý lại, cần
   dùng constructor mới và truyền `Clock` đặt tại thời điểm của payload.
 - Nếu cần nhận webhook đến muộn hơn 5 phút, tăng `vietnam.zalo-oa.webhook.timestamp-tolerance` hoặc truyền dung sai
-  lớn hơn cho verifier và router.
+  lớn hơn cho verifier và router, đồng thời bật chống xử lý trùng.
+  [Hướng dẫn](docs/zalo/README.md#chống-phát-lại).
 
 ## [0.3.1] - 2026-12-25
 

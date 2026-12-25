@@ -57,10 +57,11 @@ Tài liệu Zalo OA/ZBS: [docs/zalo/README.md](docs/zalo/README.md).
 ## Zalo OA / ZBS — dùng nhanh
 
 > [!WARNING]
-> Zalo OA/ZBS là **Preview** (từ 0.2.0) và chưa được nghiệm thu với OA thật. Sáu điểm còn
+> Zalo OA/ZBS là **Preview** (từ 0.2.0) và chưa được nghiệm thu với OA thật. Chín điểm còn
 > phải xác minh là: định dạng số điện thoại ZBS; kiểu giá trị trong `template_data`; cách Zalo đếm
 > giới hạn 2.000 ký tự; vị trí OA ID và phạm vi OA Secret Key trong webhook; `Content-Type` webhook;
-> mã lỗi refresh token hết hạn, bị thu hồi hoặc đã dùng. Xem
+> mã lỗi refresh token hết hạn, bị thu hồi hoặc đã dùng; webhook gửi lại có giữ `timestamp` ban đầu
+> hay không; Zalo có gửi lại webhook sau HTTP 500 hay không; mã lỗi khi vượt hạn mức gọi API. Xem
 > [mức độ kiểm chứng](docs/zalo/README.md#6-mức-độ-kiểm-chứng) trước khi dùng.
 
 Một OA dùng properties cấp gốc:
@@ -91,7 +92,7 @@ vietnam:
         oa-secret-key: ${ZALO_MARKETING_OA_SECRET_KEY}
 ```
 
-Tài liệu cấu hình, OAuth, gửi tin và webhook đầy đủ: [docs/zalo/README.md](docs/zalo/README.md).
+Tài liệu cấu hình, OAuth, gửi tin, xử lý lỗi, webhook và metrics đầy đủ: [docs/zalo/README.md](docs/zalo/README.md).
 
 ## VietQR — dùng nhanh
 

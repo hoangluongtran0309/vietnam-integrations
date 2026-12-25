@@ -55,7 +55,7 @@ Chỉ coi bước này hoàn tất khi script in `SMOKE TEST OK <version>`.
    sang `https://github.com/hoangluongtran0309/vietnam-integrations/blob/v<version>/...` vì chúng bị hỏng
    trên trang Release.
 2. Cập nhật badge, bảng Trạng thái và ví dụ cài đặt trong `README.md`. Cập nhật dependency mẫu trong
-   `docs/*/README.md`.
+   `docs/*/README.md`. Nếu là bản minor mới, cập nhật bảng phiên bản được hỗ trợ trong `SECURITY.md`.
 3. Đánh dấu dòng Release tương ứng trong `docs/ROADMAP.md`.
 4. Nâng version phát triển lên `<version kế tiếp>-SNAPSHOT`. Ví dụ sau khi phát hành 0.3.0:
 

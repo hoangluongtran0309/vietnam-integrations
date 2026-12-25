@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- [SECURITY.md](SECURITY.md): phiên bản được hỗ trợ và cách báo lỗ hổng kín.
+
 ## [0.3.0] - 2026-11-26
 
 Tính năng đọc và kiểm tra hóa đơn điện tử trong bản này là **Preview** theo

@@ -8,6 +8,8 @@ Cảm ơn bạn! Issue và PR bằng tiếng Việt hoặc tiếng Anh đều đ
 ./mvnw verify
 ```
 
+Lỗ hổng bảo mật: báo kín theo [SECURITY.md](SECURITY.md), không mở issue công khai.
+
 ## Quy trình PR
 
 Nhánh `main` được bảo vệ bằng ruleset `protect-main`, nên không push thẳng lên `main` được:

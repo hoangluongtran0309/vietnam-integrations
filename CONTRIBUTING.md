@@ -6,6 +6,7 @@ Cảm ơn bạn! Issue và PR bằng tiếng Việt hoặc tiếng Anh đều đ
 
 ```bash
 ./mvnw verify
+./mvnw -Pcoverage verify   # thêm báo cáo gộp: coverage-report/target/site/jacoco-aggregate/index.html
 ```
 
 Lỗ hổng bảo mật: báo kín theo [SECURITY.md](SECURITY.md), không mở issue công khai.

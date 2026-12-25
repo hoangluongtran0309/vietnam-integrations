@@ -65,7 +65,8 @@ Chỉ coi bước này hoàn tất khi script in `SMOKE TEST OK <version>`.
    ./mvnw -B -f vietnam-bom/pom.xml versions:set -DnewVersion="$NEXT_VERSION" -DgenerateBackupPoms=false
    ```
 
-   Nếu `samples/demo-app/pom.xml` chưa đổi vì nằm trong profile `samples`, sửa version của parent trong file đó.
+   `samples/demo-app/pom.xml` và `coverage-report/pom.xml` nằm trong profile nên có thể chưa đổi; khi đó sửa version
+   của parent trong hai file này.
 5. Chạy lại `git grep` để kiểm tra badge và ví dụ cài đặt còn dùng version cũ. Điều chỉnh mẫu theo các
    version cũ của từng lần phát hành. Ví dụ sau khi phát hành 0.3.0, lệnh sau phải trả về rỗng:
 

@@ -6,6 +6,7 @@
 
 ### Added
 
+- Ba starter có metadata từ `spring-boot-autoconfigure-processor`, giúp Spring Boot lọc auto-configuration sớm khi khởi động.
 - [SECURITY.md](SECURITY.md): phiên bản được hỗ trợ và cách báo lỗ hổng kín.
 
 ## [0.3.0] - 2026-11-26

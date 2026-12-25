@@ -6,4 +6,5 @@ public record MessageDeliveredEvent(String appId, String oaId, String senderId, 
                                     String messageId, String trackingId, Instant deliveredAt)
         implements ZaloWebhookEvent {
     @Override public String eventName() { return "user_received_message"; }
+    @Override public String idempotencyKey() { return oaId + ":" + eventName() + ":" + messageId; }
 }

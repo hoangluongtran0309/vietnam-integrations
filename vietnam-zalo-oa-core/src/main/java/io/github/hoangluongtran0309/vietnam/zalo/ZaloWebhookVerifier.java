@@ -22,6 +22,8 @@ import com.google.gson.JsonParser;
  *
  * <p>The {@code X-ZEvent-Signature} value is {@code mac=sha256(appId + rawBody + timestamp + oaSecretKey)}. The
  * signed timestamp must also be close to the current time, so that a captured request cannot be sent again later.
+ *
+ * <p>A copy sent within the tolerance is still valid. Use a {@link ZaloWebhookDeduplicator} to recognize it.
  */
 public class ZaloWebhookVerifier {
 

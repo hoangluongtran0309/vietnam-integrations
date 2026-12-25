@@ -10,6 +10,9 @@
   dung sai và dùng đồng hồ của `ZaloOaRegistry`. Dung sai phải lớn hơn 0.
 - Zalo starter: property `vietnam.zalo-oa.webhook.timestamp-tolerance`, mặc định `5m`.
 - Zalo: `ZaloWebhookRejectedException.reason()` cho biết lý do từ chối qua enum `ZaloWebhookRejectionReason`.
+- Zalo: `ZaloWebhookEvent.idempotencyKey()` trả khóa `oaId:event_name:msg_id` và SPI `ZaloWebhookDeduplicator` để ứng
+  dụng chống xử lý trùng. Thư viện không lưu khóa; mặc định mọi lần giao đều được xử lý.
+- Zalo starter: controller webhook publish event qua bean `ZaloWebhookDeduplicator`, thay được bằng bean của ứng dụng.
 
 ### Changed
 

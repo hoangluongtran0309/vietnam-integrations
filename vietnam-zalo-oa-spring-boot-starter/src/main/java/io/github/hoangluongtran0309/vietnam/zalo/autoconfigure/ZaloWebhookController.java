@@ -1,5 +1,6 @@
 package io.github.hoangluongtran0309.vietnam.zalo.autoconfigure;
 
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookDeduplicator;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookEvent;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRejectedException;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRouter;
@@ -15,10 +16,17 @@ public class ZaloWebhookController {
 
     private final ZaloWebhookRouter router;
     private final ApplicationEventPublisher publisher;
+    private final ZaloWebhookDeduplicator deduplicator;
 
     public ZaloWebhookController(ZaloWebhookRouter router, ApplicationEventPublisher publisher) {
+        this(router, publisher, ZaloWebhookDeduplicator.none());
+    }
+
+    public ZaloWebhookController(ZaloWebhookRouter router, ApplicationEventPublisher publisher,
+                                 ZaloWebhookDeduplicator deduplicator) {
         this.router = router;
         this.publisher = publisher;
+        this.deduplicator = deduplicator;
     }
 
     // TODO(v0.2): verify Content-Type thực tế Zalo gửi — capture ở WP-2D.1.
@@ -35,7 +43,7 @@ public class ZaloWebhookController {
             return ResponseEntity.badRequest().build();
         }
         try {
-            publisher.publishEvent(event);
+            deduplicator.handleOnce(event, () -> publisher.publishEvent(event));
         } catch (RuntimeException e) {
             return ResponseEntity.internalServerError().build();
         }

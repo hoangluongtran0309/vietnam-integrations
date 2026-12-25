@@ -6,6 +6,8 @@ import io.github.hoangluongtran0309.vietnam.zalo.UserTextMessageEvent;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloAccountConfig;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloException;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloOaRegistry;
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookDeduplicator;
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookEvent;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRejectedException;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRejectionReason;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRouter;
@@ -16,6 +18,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.web.context.servlet.AnnotationConfigServletWebApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.PayloadApplicationEvent;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -28,8 +31,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,6 +58,7 @@ class ZaloWebhookAutoConfigurationTest {
     void webhookIsOptIn() {
         runner.run(ctx -> {
             assertThat(ctx).doesNotHaveBean(ZaloWebhookRouter.class);
+            assertThat(ctx).doesNotHaveBean(ZaloWebhookDeduplicator.class);
             assertThat(ctx).doesNotHaveBean(ZaloWebhookController.class);
         });
     }
@@ -132,6 +139,62 @@ class ZaloWebhookAutoConfigurationTest {
                 .run(ctx -> assertThat(ctx).hasFailed().getFailure().rootCause()
                         .isInstanceOf(ZaloException.class)
                         .hasMessageContaining("vietnam.zalo-oa.webhook.timestamp-tolerance"));
+    }
+
+    @Test
+    void publishesEveryDeliveryUnlessTheApplicationProvidesADeduplicator() {
+        List<ZaloWebhookEvent> published = new ArrayList<>();
+        WebApplicationContextRunner webhook = runner
+                .withBean(Clock.class, () -> Clock.fixed(SENT_AT, ZoneOffset.UTC))
+                .withInitializer(ctx -> ctx.addApplicationListener(
+                        (PayloadApplicationEvent<ZaloWebhookEvent> event) -> published.add(event.getPayload())))
+                .withPropertyValues("vietnam.zalo-oa.webhook.enabled=true",
+                        "vietnam.zalo-oa.oa-secret-key=oa-secret");
+
+        webhook.run(ctx -> {
+            assertThat(ctx).hasSingleBean(ZaloWebhookDeduplicator.class);
+            deliverTwice(ctx.getBean(ZaloWebhookController.class));
+            assertThat(published).hasSize(2);
+        });
+        published.clear();
+        webhook.withBean("applicationDeduplicator", ZaloWebhookDeduplicator.class, InMemoryDeduplicator::new)
+                .run(ctx -> {
+                    assertThat(ctx).hasSingleBean(ZaloWebhookDeduplicator.class);
+                    deliverTwice(ctx.getBean(ZaloWebhookController.class));
+                    assertThat(published).hasSize(1);
+                });
+    }
+
+    @Test
+    void controllerPublishesAnEventAgainWhenItsFirstDeliveryFailed() throws Exception {
+        String body = userTextBody("oa-2");
+        List<Object> published = new ArrayList<>();
+        MockMvc mockMvc = mockMvc(event -> {
+            published.add(event);
+            if (published.size() == 1) {
+                throw new IllegalStateException("listener failed");
+            }
+        }, SENT_AT, new InMemoryDeduplicator());
+
+        mockMvc.perform(signedRequest(body, "oa-secret-2")).andExpect(status().isInternalServerError());
+        mockMvc.perform(signedRequest(body, "oa-secret-2")).andExpect(status().isOk());
+        mockMvc.perform(signedRequest(body, "oa-secret-2")).andExpect(status().isOk());
+
+        assertThat(published).hasSize(2);
+    }
+
+    @Test
+    void controllerReturnsEmpty500WhenTheDeduplicatorFails() throws Exception {
+        List<Object> published = new ArrayList<>();
+        MockMvc mockMvc = mockMvc(published::add, SENT_AT, (event, handler) -> {
+            throw new IllegalStateException("database is unavailable");
+        });
+
+        mockMvc.perform(signedRequest(userTextBody("oa-2"), "oa-secret-2"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(emptyBody());
+
+        assertThat(published).isEmpty();
     }
 
     @Test
@@ -253,12 +316,28 @@ class ZaloWebhookAutoConfigurationTest {
     }
 
     private static MockMvc mockMvc(ApplicationEventPublisher publisher, Instant now) {
+        return mockMvc(publisher, now, ZaloWebhookDeduplicator.none());
+    }
+
+    private static MockMvc mockMvc(ApplicationEventPublisher publisher, Instant now,
+                                   ZaloWebhookDeduplicator deduplicator) {
         ZaloOaRegistry registry = ZaloOaRegistry.builder(List.of(
                         new ZaloAccountConfig("first", "app", "app-secret", "oa-1", "oa-secret-1"),
                         new ZaloAccountConfig("second", "app", "app-secret", "oa-2", "oa-secret-2")),
                 new InMemoryZaloTokenStore()).clock(Clock.fixed(now, ZoneOffset.UTC)).build();
-        ZaloWebhookController controller = new ZaloWebhookController(new ZaloWebhookRouter(registry), publisher);
+        ZaloWebhookController controller = new ZaloWebhookController(
+                new ZaloWebhookRouter(registry), publisher, deduplicator);
         return MockMvcBuilders.standaloneSetup(controller).build();
+    }
+
+    private static void deliverTwice(ZaloWebhookController controller) throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .addPlaceholderValue("vietnam.zalo-oa.webhook.path", WEBHOOK_PATH).build();
+        for (int delivery = 0; delivery < 2; delivery++) {
+            mockMvc.perform(signedRequest(userTextBody("oa"), "oa-secret"))
+                    .andExpect(status().isOk())
+                    .andExpect(emptyBody());
+        }
     }
 
     private static ResultMatcher emptyBody() {
@@ -284,5 +363,19 @@ class ZaloWebhookAutoConfigurationTest {
         return "{\"app_id\":\"app\",\"oa_id\":\"" + oaId + "\",\"sender\":{\"id\":\"user\"},"
                 + "\"recipient\":{\"id\":\"" + oaId + "\"},\"event_name\":\"" + eventName
                 + "\",\"timestamp\":\"" + timestamp + "\"}";
+    }
+
+    private static final class InMemoryDeduplicator implements ZaloWebhookDeduplicator {
+
+        private final Set<String> handledKeys = new HashSet<>();
+
+        @Override
+        public void handleOnce(ZaloWebhookEvent event, Runnable handler) {
+            if (handledKeys.contains(event.idempotencyKey())) {
+                return;
+            }
+            handler.run();
+            handledKeys.add(event.idempotencyKey());
+        }
     }
 }

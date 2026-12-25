@@ -122,6 +122,9 @@ Giả định: làm part-time song song với các dự án khác (~8–12 giờ
 - [x] Release 0.3.0 (Preview cho E-invoice, theo [ADR-0010](adr/0010-preview-releases.md)) —
   [GitHub Release](https://github.com/hoangluongtran0309/vietnam-integrations/releases/tag/v0.3.0),
   Maven Central ngày 2026-11-26; smoke test từ Maven Central thành công.
+- [x] Release 0.3.1 (không đổi public API; thêm SBOM và metadata auto-configuration) —
+  [GitHub Release](https://github.com/hoangluongtran0309/vietnam-integrations/releases/tag/v0.3.1),
+  Maven Central ngày 2026-12-25; smoke test từ Maven Central thành công.
 
 Gỡ nhãn Preview khi hoàn tất checklist và nghiệm thu khả năng đọc, kiểm tra cấu trúc/số liệu và xác minh chữ ký
 XMLDSig với mẫu thật.

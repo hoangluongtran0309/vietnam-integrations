@@ -32,6 +32,8 @@ Ruleset cũng chặn force push và xóa `main`. Repository admin được bypas
 - Mọi `@Bean` trong starter phải `@ConditionalOnMissingBean` và có test bằng `ApplicationContextRunner`.
 - Test gọi HTTP dùng WireMock, không gọi API thật trong CI.
 - Không commit credential, kể cả sandbox.
+- `./mvnw verify` báo lỗi khi public API không còn tương thích với bản phát hành trước. Nếu cố ý phá vỡ, ghi vào
+  `CHANGELOG.md` và khai báo trong `<excludes>` của `japicmp-maven-plugin` ở `pom.xml` để reviewer thấy rõ.
 
 ## Đóng góp được hoan nghênh nhất
 

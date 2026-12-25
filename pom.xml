@@ -58,6 +58,7 @@
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
     <maven-surefire-plugin.version>3.2.5</maven-surefire-plugin.version>
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+    <japicmp-maven-plugin.version>1.0.0</japicmp-maven-plugin.version>
   </properties>
 
   <dependencyManagement>
@@ -153,6 +154,30 @@
         </plugin>
       </plugins>
     </pluginManagement>
+    <plugins>
+      <!-- Compares each jar with the latest release below the current version and fails on incompatible changes, in
+           0.x minor releases too. List an intended break under <excludes> and in CHANGELOG.md; clear the list after
+           the release. -->
+      <plugin>
+        <groupId>com.github.siom79.japicmp</groupId>
+        <artifactId>japicmp-maven-plugin</artifactId>
+        <version>${japicmp-maven-plugin.version}</version>
+        <executions>
+          <execution>
+            <id>api-compatibility</id>
+            <phase>verify</phase>
+            <goals><goal>cmp</goal></goals>
+          </execution>
+        </executions>
+        <configuration>
+          <parameter>
+            <onlyModified>true</onlyModified>
+            <breakBuildBasedOnSemanticVersioning>true</breakBuildBasedOnSemanticVersioning>
+            <breakBuildBasedOnSemanticVersioningForMajorVersionZero>true</breakBuildBasedOnSemanticVersioningForMajorVersionZero>
+          </parameter>
+        </configuration>
+      </plugin>
+    </plugins>
   </build>
 
   <profiles>

@@ -12,6 +12,7 @@
 ### Changed
 
 - Javadoc được kiểm tra bằng doclint khi build bản phát hành.
+- Build kiểm tra tương thích API với bản phát hành trước.
 
 ## [0.3.0] - 2026-11-26
 

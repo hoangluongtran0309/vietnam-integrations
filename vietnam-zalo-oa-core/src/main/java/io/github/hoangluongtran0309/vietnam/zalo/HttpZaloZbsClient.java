@@ -1,7 +1,5 @@
 package io.github.hoangluongtran0309.vietnam.zalo;
 
-import com.google.gson.JsonObject;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,11 +12,13 @@ import java.util.Objects;
 public final class HttpZaloZbsClient implements ZaloZbsClient {
 
     public static final URI DEFAULT_ENDPOINT = URI.create("https://business.openapi.zalo.me/message/template");
+    private static final ZaloOperation OPERATION = ZaloOperation.SEND_ZBS_TEMPLATE;
 
     private final ZaloTokenManager tokenManager;
     private final HttpClient httpClient;
     private final URI endpoint;
     private final Duration requestTimeout;
+    private final ZaloObserver observer;
 
     public HttpZaloZbsClient(ZaloTokenManager tokenManager) {
         this(tokenManager, HttpClient.newHttpClient(), DEFAULT_ENDPOINT, Duration.ofSeconds(10));
@@ -26,10 +26,16 @@ public final class HttpZaloZbsClient implements ZaloZbsClient {
 
     public HttpZaloZbsClient(ZaloTokenManager tokenManager, HttpClient httpClient, URI endpoint,
                              Duration requestTimeout) {
+        this(tokenManager, httpClient, endpoint, requestTimeout, ZaloObserver.none());
+    }
+
+    public HttpZaloZbsClient(ZaloTokenManager tokenManager, HttpClient httpClient, URI endpoint,
+                             Duration requestTimeout, ZaloObserver observer) {
         this.tokenManager = Objects.requireNonNull(tokenManager, "tokenManager");
         this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
         this.endpoint = Objects.requireNonNull(endpoint, "endpoint");
         this.requestTimeout = Objects.requireNonNull(requestTimeout, "requestTimeout");
+        this.observer = Objects.requireNonNull(observer, "observer");
     }
 
     @Override
@@ -45,7 +51,7 @@ public final class HttpZaloZbsClient implements ZaloZbsClient {
                 .header("access_token", tokenManager.accessToken())
                 .POST(HttpRequest.BodyPublishers.ofString(ZaloHttpSupport.GSON.toJson(body)))
                 .build();
-        JsonObject json = ZaloHttpSupport.send(httpClient, httpRequest, ZaloOperation.SEND_ZBS_TEMPLATE);
-        return HttpZaloOaClient.result(json, ZaloOperation.SEND_ZBS_TEMPLATE, request.phone(), "msg_id");
+        return ZaloObserverSupport.observe(observer, OPERATION, () -> HttpZaloOaClient.result(
+                ZaloHttpSupport.send(httpClient, httpRequest, OPERATION), OPERATION, request.phone(), "msg_id"));
     }
 }

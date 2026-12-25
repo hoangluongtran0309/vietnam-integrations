@@ -23,13 +23,14 @@ class CoreArchitectureTest {
     private static final String GSON_PACKAGE = "com.google.gson.";
 
     @Test
-    void coreDoesNotDependOnFrameworkOrJsonLibraries() {
+    void coreDoesNotDependOnFrameworkJsonOrMonitoringLibraries() {
         noClasses()
                 .that().resideInAPackage(CORE_PACKAGE + "..")
                 .should().dependOnClassesThat().resideInAnyPackage(
                         "org.springframework..",
                         "com.fasterxml.jackson..",
-                        "tools.jackson..")
+                        "tools.jackson..",
+                        "io.micrometer..")
                 .check(importCoreClasses());
     }
 

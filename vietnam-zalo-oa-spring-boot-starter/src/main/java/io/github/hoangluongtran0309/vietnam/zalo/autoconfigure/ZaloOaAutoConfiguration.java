@@ -11,6 +11,7 @@ import io.github.hoangluongtran0309.vietnam.zalo.ZaloOa;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloOaClient;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloOaRegistry;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloOAuthClient;
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloObserver;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloTokenManager;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloTokenStore;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRouter;
@@ -72,7 +73,8 @@ public class ZaloOaAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     ZaloOaRegistry zaloOaRegistry(ZaloOaProperties properties, ZaloTokenStore tokenStore, Clock clock,
-                                  @Qualifier("zaloHttpClient") HttpClient httpClient) {
+                                  @Qualifier("zaloHttpClient") HttpClient httpClient,
+                                  ObjectProvider<ZaloObserver> observer) {
         validateTimeouts(properties);
         List<ZaloAccountConfig> accounts = accountConfigs(properties);
         try {
@@ -84,6 +86,7 @@ public class ZaloOaAutoConfiguration {
                     .requestTimeout(properties.getRequestTimeout())
                     .lockTimeout(properties.getJdbc().getLockTimeout())
                     .clock(clock)
+                    .observer(observer.getIfAvailable(ZaloObserver::none))
                     .defaultAccount(normalize(properties.getDefaultAccount()))
                     .build();
         } catch (IllegalArgumentException | NullPointerException e) {
@@ -95,9 +98,11 @@ public class ZaloOaAutoConfiguration {
     @ConditionalOnMissingBean
     @Conditional(RootApplicationCredentialsCondition.class)
     ZaloOAuthClient zaloOAuthClient(ZaloOaProperties properties, Clock clock,
-                                    @Qualifier("zaloHttpClient") HttpClient httpClient) {
+                                    @Qualifier("zaloHttpClient") HttpClient httpClient,
+                                    ObjectProvider<ZaloObserver> observer) {
         return new HttpZaloOAuthClient(properties.getAppId(), properties.getSecretKey(), httpClient,
-                HttpZaloOAuthClient.DEFAULT_ENDPOINT, properties.getRequestTimeout(), clock);
+                HttpZaloOAuthClient.DEFAULT_ENDPOINT, properties.getRequestTimeout(), clock,
+                observer.getIfAvailable(ZaloObserver::none));
     }
 
     @Bean

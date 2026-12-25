@@ -16,6 +16,10 @@
 - Zalo: `ZaloApiException.isRetryable()` cho biết có thể gọi lại mà không gửi trùng tin, và `isOutcomeUnknown()` cho
   biết Zalo có thể đã xử lý request. Thư viện vẫn không tự gửi lại.
 - Zalo: mọi request gửi tới Zalo có header `User-Agent: vietnam-integrations/<phiên bản>`.
+- Zalo: SPI `ZaloObserver` báo từng request gửi tới Zalo kèm kết quả và từng webhook bị từ chối kèm lý do. Core không
+  phụ thuộc thư viện giám sát nào.
+- Zalo starter: khi ứng dụng có `ObservationRegistry`, ví dụ từ Spring Boot Actuator, starter ghi số request, độ trễ và
+  số webhook bị từ chối qua Micrometer Observation. Tag không chứa số điện thoại hay user ID.
 
 ### Changed
 

@@ -15,11 +15,13 @@ import java.util.Objects;
 public final class HttpZaloOaClient implements ZaloOaClient {
 
     public static final URI DEFAULT_ENDPOINT = URI.create("https://openapi.zalo.me/v3.0/oa/message/cs");
+    private static final ZaloOperation OPERATION = ZaloOperation.SEND_CONSULTATION_TEXT;
 
     private final ZaloTokenManager tokenManager;
     private final HttpClient httpClient;
     private final URI endpoint;
     private final Duration requestTimeout;
+    private final ZaloObserver observer;
 
     public HttpZaloOaClient(ZaloTokenManager tokenManager) {
         this(tokenManager, HttpClient.newHttpClient(), DEFAULT_ENDPOINT, Duration.ofSeconds(10));
@@ -27,10 +29,16 @@ public final class HttpZaloOaClient implements ZaloOaClient {
 
     public HttpZaloOaClient(ZaloTokenManager tokenManager, HttpClient httpClient, URI endpoint,
                             Duration requestTimeout) {
+        this(tokenManager, httpClient, endpoint, requestTimeout, ZaloObserver.none());
+    }
+
+    public HttpZaloOaClient(ZaloTokenManager tokenManager, HttpClient httpClient, URI endpoint,
+                            Duration requestTimeout, ZaloObserver observer) {
         this.tokenManager = Objects.requireNonNull(tokenManager, "tokenManager");
         this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
         this.endpoint = Objects.requireNonNull(endpoint, "endpoint");
         this.requestTimeout = Objects.requireNonNull(requestTimeout, "requestTimeout");
+        this.observer = Objects.requireNonNull(observer, "observer");
     }
 
     @Override
@@ -49,8 +57,8 @@ public final class HttpZaloOaClient implements ZaloOaClient {
                 .header("access_token", tokenManager.accessToken())
                 .POST(HttpRequest.BodyPublishers.ofString(ZaloHttpSupport.GSON.toJson(body)))
                 .build();
-        JsonObject json = ZaloHttpSupport.send(httpClient, httpRequest, ZaloOperation.SEND_CONSULTATION_TEXT);
-        return result(json, ZaloOperation.SEND_CONSULTATION_TEXT, request.userId(), "message_id");
+        return ZaloObserverSupport.observe(observer, OPERATION, () -> result(
+                ZaloHttpSupport.send(httpClient, httpRequest, OPERATION), OPERATION, request.userId(), "message_id"));
     }
 
     static ZaloMessageResult result(JsonObject response, ZaloOperation operation, String recipient, String idField) {

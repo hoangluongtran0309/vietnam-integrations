@@ -400,7 +400,7 @@ class ZaloOaAutoConfigurationTest {
                 });
     }
 
-    private static final class RecordingHttpClient extends HttpClient {
+    static final class RecordingHttpClient extends HttpClient {
         private final List<HttpRequest> requests = new ArrayList<>();
 
         @Override
@@ -408,7 +408,7 @@ class ZaloOaAutoConfigurationTest {
             requests.add(request);
             String json = request.uri().getHost().startsWith("oauth")
                     ? "{\"access_token\":\"a\",\"refresh_token\":\"r\",\"expires_in\":\"3600\"}"
-                    : "{\"error\":0,\"data\":{\"message_id\":\"m\",\"sent_time\":\"1000\"}}";
+                    : "{\"error\":0,\"data\":{\"message_id\":\"m\",\"msg_id\":\"m\",\"sent_time\":\"1000\"}}";
             return response(request, handler, json);
         }
 

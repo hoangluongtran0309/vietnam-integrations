@@ -56,6 +56,25 @@ public final class ZaloWebhookRouter {
      * @throws IllegalArgumentException if the body is not a readable webhook
      */
     public ZaloWebhookEvent route(byte[] rawBody, String signatureHeader) {
+        AuthenticatedWebhook webhook;
+        try {
+            webhook = authenticate(rawBody, signatureHeader);
+        } catch (ZaloWebhookRejectedException e) {
+            ZaloObserverSupport.webhookRejected(registry.observer(), e.reason());
+            throw e;
+        } catch (IllegalArgumentException e) {
+            ZaloObserverSupport.webhookRejected(registry.observer(), ZaloWebhookRejectionReason.MALFORMED_BODY);
+            throw e;
+        }
+        try {
+            return parser.parse(webhook.body(), webhook.oaId());
+        } catch (IllegalArgumentException e) {
+            ZaloObserverSupport.webhookRejected(registry.observer(), ZaloWebhookRejectionReason.UNREADABLE_EVENT);
+            throw e;
+        }
+    }
+
+    private AuthenticatedWebhook authenticate(byte[] rawBody, String signatureHeader) {
         String decodedBody = decodeUtf8(rawBody);
         WebhookEnvelope envelope = envelope(decodedBody);
         ZaloOa account = resolveAccount(envelope);
@@ -73,7 +92,7 @@ public final class ZaloWebhookRouter {
             throw new ZaloWebhookRejectedException(ZaloWebhookRejectionReason.TIMESTAMP_OUT_OF_TOLERANCE,
                     "Webhook timestamp is outside the accepted tolerance");
         }
-        return parser.parse(decodedBody, account.oaId());
+        return new AuthenticatedWebhook(decodedBody, account.oaId());
     }
 
     private ZaloOa resolveAccount(WebhookEnvelope envelope) {
@@ -151,5 +170,8 @@ public final class ZaloWebhookRouter {
 
     private record WebhookEnvelope(
             String appId, String oaId, String senderId, String recipientId, String timestamp) {
+    }
+
+    private record AuthenticatedWebhook(String body, String oaId) {
     }
 }

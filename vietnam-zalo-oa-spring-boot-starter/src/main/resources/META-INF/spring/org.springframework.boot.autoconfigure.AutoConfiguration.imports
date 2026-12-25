@@ -1,2 +1,3 @@
+io.github.hoangluongtran0309.vietnam.zalo.autoconfigure.ZaloObservationAutoConfiguration
 io.github.hoangluongtran0309.vietnam.zalo.autoconfigure.ZaloOaAutoConfiguration
 io.github.hoangluongtran0309.vietnam.zalo.autoconfigure.ZaloWebhookAutoConfiguration

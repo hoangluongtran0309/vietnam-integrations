@@ -15,6 +15,7 @@
 - Zalo starter: controller webhook publish event qua bean `ZaloWebhookDeduplicator`, thay được bằng bean của ứng dụng.
 - Zalo: `ZaloApiException.isRetryable()` cho biết có thể gọi lại mà không gửi trùng tin, và `isOutcomeUnknown()` cho
   biết Zalo có thể đã xử lý request. Thư viện vẫn không tự gửi lại.
+- Zalo: mọi request gửi tới Zalo có header `User-Agent: vietnam-integrations/<phiên bản>`.
 
 ### Changed
 

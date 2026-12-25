@@ -10,6 +10,7 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.ConnectException;
 import java.net.http.HttpClient;
@@ -17,12 +18,14 @@ import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Properties;
 
 final class ZaloHttpSupport {
 
     static final Gson GSON = new GsonBuilder()
             .registerTypeAdapter(BigDecimal.class, new PlainBigDecimalTypeAdapter())
             .create();
+    private static final String USER_AGENT = userAgent();
 
     private ZaloHttpSupport() {
     }
@@ -59,7 +62,20 @@ final class ZaloHttpSupport {
     }
 
     static HttpRequest.Builder request(java.net.URI uri, Duration timeout) {
-        return HttpRequest.newBuilder(uri).timeout(timeout);
+        return HttpRequest.newBuilder(uri).timeout(timeout).header("User-Agent", USER_AGENT);
+    }
+
+    private static String userAgent() {
+        Properties properties = new Properties();
+        try (InputStream input = ZaloHttpSupport.class.getResourceAsStream("version.properties")) {
+            if (input != null) {
+                properties.load(input);
+            }
+        } catch (IOException ignored) {
+            // The version only identifies the library, so requests work without it.
+        }
+        String version = properties.getProperty("version");
+        return version == null ? "vietnam-integrations" : "vietnam-integrations/" + version;
     }
 
     static String string(JsonObject object, String name) {

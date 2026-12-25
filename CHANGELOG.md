@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-25
+
+Bản này không thay đổi public API so với 0.3.0.
+
 ### Added
 
 - Ba starter có metadata từ `spring-boot-autoconfigure-processor`, giúp Spring Boot lọc auto-configuration sớm khi khởi động.

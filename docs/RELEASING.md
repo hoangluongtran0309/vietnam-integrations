@@ -18,7 +18,7 @@
 ## Mỗi lần release
 
 1. Cập nhật `CHANGELOG.md` qua PR (`main` được bảo vệ, xem [CONTRIBUTING.md](../CONTRIBUTING.md#quy-trình-pr)), merge, rồi `git pull` để tag đúng commit trên `main`.
-2. `git tag v0.3.0 && git push origin v0.3.0`
+2. `git tag v0.3.1 && git push origin v0.3.1`
 3. Workflow `release.yml` kiểm tra `CHANGELOG.md` có mục của version, set version theo tag, ký, publish kèm SBOM, rồi
    tạo GitHub Release từ mục đó.
 4. Kiểm tra trên Central Portal; artifact xuất hiện trên search.maven.org sau vài phút đến vài giờ.
@@ -39,13 +39,13 @@ Zalo registry và `InvoiceInspector` trên XML hóa đơn tổng hợp. Bước 
 in kết quả `isValid` của hóa đơn.
 
 ```bash
-./scripts/smoke-test-central.sh 0.3.0
+./scripts/smoke-test-central.sh 0.3.1
 ```
 
-Có thể kiểm một repository đã có artifact 0.3.0 trước khi phiên bản này xuất hiện trên Central.
+Có thể kiểm một repository đã có artifact 0.3.1 trước khi phiên bản này xuất hiện trên Central.
 
 ```bash
-./scripts/smoke-test-central.sh 0.3.0 --repo file:///path/to/maven/repository
+./scripts/smoke-test-central.sh 0.3.1 --repo file:///path/to/maven/repository
 ```
 
 Chỉ coi bước này hoàn tất khi script in `SMOKE TEST OK <version>`.

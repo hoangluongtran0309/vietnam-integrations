@@ -64,8 +64,9 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Build and test with the latest Spring Boot
+        shell: bash # enables pipefail, so a failed lookup stops the job
         run: |
-          version=$(curl -fsSL https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-dependencies/maven-metadata.xml \
+          version=$(curl -fsSL --retry 5 https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-dependencies/maven-metadata.xml \
             | grep -oP '(?<=<version>)\d+\.\d+\.\d+(?=</version>)' | sort -V | tail -n 1)
           echo "Spring Boot $version" | tee -a "$GITHUB_STEP_SUMMARY"
           ./mvnw -B -Dspring-boot.version="$version" verify

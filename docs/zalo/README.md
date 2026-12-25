@@ -35,7 +35,7 @@ Nguồn chính thức:
 <dependency>
   <groupId>io.github.hoangluongtran0309</groupId>
   <artifactId>vietnam-zalo-oa-spring-boot-starter</artifactId>
-  <version>0.3.0</version>
+  <version>0.3.1</version>
 </dependency>
 ```
 

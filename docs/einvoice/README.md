@@ -1,11 +1,11 @@
 # Đọc và kiểm tra hóa đơn điện tử
 
-Bản **Preview 0.3.0** đọc XML hóa đơn đã phát hành, kiểm tra trường bắt buộc và số liệu, xác minh chữ ký
+Bản **Preview 0.3.1** đọc XML hóa đơn đã phát hành, kiểm tra trường bắt buộc và số liệu, xác minh chữ ký
 XMLDSig và hỗ trợ kiểm tra chuỗi chứng thư PKIX ngoại tuyến. Phát hành hóa đơn qua nhà cung cấp chưa có.
 
 ## Java thuần
 
-Thêm dependency `io.github.hoangluongtran0309:vietnam-einvoice-core:0.3.0`. Truyền byte XML gốc để trình đọc
+Thêm dependency `io.github.hoangluongtran0309:vietnam-einvoice-core:0.3.1`. Truyền byte XML gốc để trình đọc
 nhận đúng encoding và verifier kiểm tra chữ ký trên cùng đầu vào.
 
 ```java
@@ -32,8 +32,8 @@ liệu. Kết quả kiểm chữ ký khi đó là danh sách rỗng, còn read m
 
 ## Spring Boot
 
-Thêm dependency `io.github.hoangluongtran0309:vietnam-einvoice-spring-boot-starter:0.3.0`, hoặc bỏ version
-của dependency nếu đã import `vietnam-bom:0.3.0`. Inject `InvoiceInspector` để đọc và kiểm tra XML. Starter
+Thêm dependency `io.github.hoangluongtran0309:vietnam-einvoice-spring-boot-starter:0.3.1`, hoặc bỏ version
+của dependency nếu đã import `vietnam-bom:0.3.1`. Inject `InvoiceInspector` để đọc và kiểm tra XML. Starter
 tạo các bean đọc XML ngay cả khi chưa đặt `vietnam.einvoice.provider`.
 
 ```yaml

@@ -9,6 +9,10 @@
 - Ba starter có metadata từ `spring-boot-autoconfigure-processor`, giúp Spring Boot lọc auto-configuration sớm khi khởi động.
 - [SECURITY.md](SECURITY.md): phiên bản được hỗ trợ và cách báo lỗ hổng kín.
 
+### Changed
+
+- Javadoc được kiểm tra bằng doclint khi build bản phát hành.
+
 ## [0.3.0] - 2026-11-26
 
 Tính năng đọc và kiểm tra hóa đơn điện tử trong bản này là **Preview** theo

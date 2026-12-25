@@ -182,7 +182,8 @@
               </execution>
             </executions>
             <configuration>
-              <doclint>none</doclint>
+              <!-- Broken references, HTML and tags fail the build. Missing comments are not reported. -->
+              <doclint>all,-missing</doclint>
             </configuration>
           </plugin>
           <plugin>

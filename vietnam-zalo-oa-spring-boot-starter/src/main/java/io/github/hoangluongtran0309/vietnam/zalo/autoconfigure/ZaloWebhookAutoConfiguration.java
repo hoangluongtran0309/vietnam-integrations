@@ -1,5 +1,6 @@
 package io.github.hoangluongtran0309.vietnam.zalo.autoconfigure;
 
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookDeduplicator;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRouter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -19,8 +20,14 @@ public class ZaloWebhookAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    ZaloWebhookController zaloWebhookController(
-            ZaloWebhookRouter router, ApplicationEventPublisher publisher) {
-        return new ZaloWebhookController(router, publisher);
+    ZaloWebhookDeduplicator zaloWebhookDeduplicator() {
+        return ZaloWebhookDeduplicator.none();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    ZaloWebhookController zaloWebhookController(ZaloWebhookRouter router, ApplicationEventPublisher publisher,
+                                                ZaloWebhookDeduplicator deduplicator) {
+        return new ZaloWebhookController(router, publisher, deduplicator);
     }
 }

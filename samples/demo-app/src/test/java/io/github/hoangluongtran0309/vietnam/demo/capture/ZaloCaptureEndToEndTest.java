@@ -143,10 +143,12 @@ class ZaloCaptureEndToEndTest {
                 HttpResponse.BodyHandlers.ofString());
         assertThat(zbs.statusCode()).isEqualTo(200);
 
-        String webhookBody = fixture("/zalo/webhook/user-text.json");
+        String timestamp = Long.toString(clock.instant().toEpochMilli());
+        String webhookBody = fixture("/zalo/webhook/user-text.json")
+                .replace("\"timestamp\":\"1000\"", "\"timestamp\":\"" + timestamp + "\"");
         HttpResponse<String> webhook = browser.send(HttpRequest.newBuilder(appUri("/webhooks/zalo"))
                         .header("Content-Type", "application/json")
-                        .header("X-ZEvent-Signature", signature(webhookBody, "test-oa-secret-2"))
+                        .header("X-ZEvent-Signature", signature(webhookBody, timestamp, "test-oa-secret-2"))
                         .POST(HttpRequest.BodyPublishers.ofString(webhookBody)).build(),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(webhook.statusCode()).isEqualTo(200);
@@ -262,9 +264,9 @@ class ZaloCaptureEndToEndTest {
         throw new AssertionError("Missing parameter: " + name);
     }
 
-    private static String signature(String rawBody, String secret) {
+    private static String signature(String rawBody, String timestamp, String secret) {
         try {
-            String input = "app" + rawBody + "1000" + secret;
+            String input = "app" + rawBody + timestamp + secret;
             return "mac=" + HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {

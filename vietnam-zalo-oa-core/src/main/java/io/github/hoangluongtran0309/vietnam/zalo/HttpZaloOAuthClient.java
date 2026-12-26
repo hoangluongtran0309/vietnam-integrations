@@ -29,6 +29,7 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
     private final URI endpoint;
     private final Duration requestTimeout;
     private final Clock clock;
+    private final ZaloObserver observer;
 
     public HttpZaloOAuthClient(String appId, String secretKey) {
         this(appId, secretKey, HttpClient.newHttpClient(), DEFAULT_ENDPOINT, Duration.ofSeconds(10), Clock.systemUTC());
@@ -36,12 +37,18 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
 
     public HttpZaloOAuthClient(String appId, String secretKey, HttpClient httpClient, URI endpoint,
                                Duration requestTimeout, Clock clock) {
+        this(appId, secretKey, httpClient, endpoint, requestTimeout, clock, ZaloObserver.none());
+    }
+
+    public HttpZaloOAuthClient(String appId, String secretKey, HttpClient httpClient, URI endpoint,
+                               Duration requestTimeout, Clock clock, ZaloObserver observer) {
         this.appId = require(appId, "appId");
         this.secretKey = require(secretKey, "secretKey");
         this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
         this.endpoint = Objects.requireNonNull(endpoint, "endpoint");
         this.requestTimeout = Objects.requireNonNull(requestTimeout, "requestTimeout");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.observer = Objects.requireNonNull(observer, "observer");
     }
 
     @Override
@@ -51,7 +58,9 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
         form.put("app_id", appId);
         form.put("grant_type", "authorization_code");
         form.put("code_verifier", require(codeVerifier, "codeVerifier"));
-        return request(form, "Zalo OAuth code exchange");
+        HttpRequest request = tokenRequest(form);
+        return ZaloObserverSupport.observe(observer, ZaloOperation.EXCHANGE_AUTHORIZATION_CODE,
+                () -> requestToken(request, ZaloOperation.EXCHANGE_AUTHORIZATION_CODE));
     }
 
     @Override
@@ -60,8 +69,13 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
         form.put("refresh_token", require(refreshToken, "refreshToken"));
         form.put("app_id", appId);
         form.put("grant_type", "refresh_token");
+        HttpRequest request = tokenRequest(form);
+        return ZaloObserverSupport.observe(observer, ZaloOperation.REFRESH_TOKEN, () -> refreshToken(request));
+    }
+
+    private ZaloToken refreshToken(HttpRequest request) {
         try {
-            return request(form, "Zalo OAuth token refresh");
+            return requestToken(request, ZaloOperation.REFRESH_TOKEN);
         } catch (ZaloApiException e) {
             if (e.apiErrorCode() != null && REAUTHORIZATION_REQUIRED_ERROR_CODES.contains(e.apiErrorCode())) {
                 throw new ZaloReauthorizationRequiredException(e);
@@ -70,15 +84,18 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
         }
     }
 
-    private ZaloToken request(Map<String, String> form, String operation) {
+    private HttpRequest tokenRequest(Map<String, String> form) {
         String body = form.entrySet().stream()
                 .map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))
                 .collect(Collectors.joining("&"));
-        HttpRequest request = ZaloHttpSupport.request(endpoint, requestTimeout)
+        return ZaloHttpSupport.request(endpoint, requestTimeout)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .header("secret_key", secretKey)
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
+    }
+
+    private ZaloToken requestToken(HttpRequest request, ZaloOperation operation) {
         JsonObject json = ZaloHttpSupport.send(httpClient, request, operation);
         String accessToken = requiredJson(json, "access_token", operation);
         String newRefreshToken = requiredJson(json, "refresh_token", operation);
@@ -93,7 +110,7 @@ public final class HttpZaloOAuthClient implements ZaloOAuthClient {
         return new ZaloToken(accessToken, newRefreshToken, expiresAt);
     }
 
-    private static String requiredJson(JsonObject json, String name, String operation) {
+    private static String requiredJson(JsonObject json, String name, ZaloOperation operation) {
         String value = ZaloHttpSupport.string(json, name);
         if (value == null || value.isBlank()) {
             throw new ZaloApiException(operation, 200, null, "missing " + name);

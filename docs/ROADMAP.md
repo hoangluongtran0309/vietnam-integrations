@@ -103,6 +103,10 @@ Giả định: làm part-time song song với các dự án khác (~8–12 giờ
   - vị trí OA ID trong webhook và phạm vi OA Secret Key trong `ZaloWebhookRouter`;
   - `Content-Type` webhook Zalo thực gửi trong `ZaloWebhookController`;
   - mã lỗi refresh token hết hạn, bị thu hồi hoặc đã dùng trong `HttpZaloOAuthClient`.
+- [ ] Đóng ba `TODO(v0.4)` sau khi có bằng chứng tương ứng:
+  - webhook Zalo gửi lại có giữ `timestamp` ban đầu không trong `ZaloWebhookVerifier`;
+  - Zalo có gửi lại webhook sau HTTP 500 không trong `ZaloWebhookController`;
+  - mã lỗi khi vượt hạn mức gọi API, kể cả với ZBS, trong `ZaloApiException`.
 - [ ] Gỡ nhãn Preview khỏi README, CHANGELOG và tài liệu Zalo theo [ADR-0010](adr/0010-preview-releases.md).
 
 **Done khi:** sample gửi được ZBS thật và nhận webhook thật có verify chữ ký.
@@ -128,6 +132,18 @@ Giả định: làm part-time song song với các dự án khác (~8–12 giờ
 
 Gỡ nhãn Preview khi hoàn tất checklist và nghiệm thu khả năng đọc, kiểm tra cấu trúc/số liệu và xác minh chữ ký
 XMLDSig với mẫu thật.
+
+## Phase 3.x — Hardening runtime Zalo (0.4.0)
+
+- [x] Từ chối webhook có `timestamp` ngoài dung sai và thêm hook chống xử lý trùng — 2026-12-25,
+  xem [ADR-0015](adr/0015-zalo-webhook-replay-and-duplicates.md).
+- [x] Thêm cờ `isRetryable()`/`isOutcomeUnknown()`, SPI quan sát, adapter Micrometer Observation và `User-Agent` —
+  2026-12-25, xem [ADR-0016](adr/0016-zalo-error-flags-and-observer.md).
+- [x] Test end-to-end cho phát lại, chống trùng và metrics trong demo app — 2026-12-25,
+  xem [mức độ kiểm chứng](zalo/README.md#6-mức-độ-kiểm-chứng).
+
+**Done khi:** test end-to-end WireMock cho phát lại và chống trùng xanh, metrics hiện trong demo app có Actuator.
+✅ Hoàn tất ngày 2026-12-25; chưa phát hành.
 
 ## Phase 4 — 0.4.0 — Phát hành hóa đơn bất đồng bộ qua một nhà cung cấp (MISA meInvoice) + ký số
 

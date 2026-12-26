@@ -10,28 +10,35 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
+import java.net.ConnectException;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Properties;
 
 final class ZaloHttpSupport {
 
     static final Gson GSON = new GsonBuilder()
             .registerTypeAdapter(BigDecimal.class, new PlainBigDecimalTypeAdapter())
             .create();
+    private static final String USER_AGENT = userAgent();
 
     private ZaloHttpSupport() {
     }
 
-    static JsonObject send(HttpClient client, HttpRequest request, String operation) {
+    static JsonObject send(HttpClient client, HttpRequest request, ZaloOperation operation) {
         final HttpResponse<String> response;
         try {
             response = client.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ZaloApiException(operation, "request interrupted; outcome may be unknown and was not retried", e);
+        } catch (ConnectException | HttpConnectTimeoutException e) {
+            throw new ZaloApiException(operation, "could not connect; the request was not sent", e);
         } catch (IOException e) {
             throw new ZaloApiException(operation, "I/O error; outcome may be unknown and was not retried", e);
         }
@@ -55,12 +62,25 @@ final class ZaloHttpSupport {
     }
 
     static HttpRequest.Builder request(java.net.URI uri, Duration timeout) {
-        return HttpRequest.newBuilder(uri).timeout(timeout);
+        return HttpRequest.newBuilder(uri).timeout(timeout).header("User-Agent", USER_AGENT);
+    }
+
+    private static String userAgent() {
+        Properties properties = new Properties();
+        try (InputStream input = ZaloHttpSupport.class.getResourceAsStream("version.properties")) {
+            if (input != null) {
+                properties.load(input);
+            }
+        } catch (IOException ignored) {
+            // The version only identifies the library, so requests work without it.
+        }
+        String version = properties.getProperty("version");
+        return version == null ? "vietnam-integrations" : "vietnam-integrations/" + version;
     }
 
     static String string(JsonObject object, String name) {
         JsonElement value = object.get(name);
-        return value == null || value.isJsonNull() ? null : value.getAsString();
+        return value == null || !value.isJsonPrimitive() ? null : value.getAsString();
     }
 
     static Integer integer(JsonObject object, String name) {

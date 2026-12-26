@@ -28,6 +28,8 @@ public final class ZaloOaRegistry {
     private final Map<String, ZaloAccountConfig> configsByAlias;
     private final Map<String, ZaloOAuthClient> oauthClientsByAlias;
     private final ZaloOa defaultOa;
+    private final Clock clock;
+    private final ZaloObserver observer;
 
     private ZaloOaRegistry(Builder builder) {
         List<ZaloAccountConfig> configs = validate(builder);
@@ -36,7 +38,7 @@ public final class ZaloOaRegistry {
         Map<String, ZaloOAuthClient> oauthClientsByAppId = new LinkedHashMap<>();
         secretsByAppId.forEach((appId, secretKey) -> oauthClientsByAppId.put(appId,
                 new HttpZaloOAuthClient(appId, secretKey, builder.httpClient, builder.oauthEndpoint,
-                        builder.requestTimeout, builder.clock)));
+                        builder.requestTimeout, builder.clock, builder.observer)));
 
         List<ZaloOa> orderedAccounts = new ArrayList<>();
         Map<String, ZaloOa> aliases = new LinkedHashMap<>();
@@ -49,9 +51,9 @@ public final class ZaloOaRegistry {
                     config.oaId(), builder.tokenStore, oauthClient, builder.clock);
             ZaloOa account = new DefaultZaloOa(config.alias(), config.oaId(), config.appId(), tokenManager,
                     new HttpZaloOaClient(tokenManager, builder.httpClient, builder.messagingEndpoint,
-                            builder.requestTimeout),
+                            builder.requestTimeout, builder.observer),
                     new HttpZaloZbsClient(tokenManager, builder.httpClient, builder.zbsEndpoint,
-                            builder.requestTimeout));
+                            builder.requestTimeout, builder.observer));
             orderedAccounts.add(account);
             aliases.put(config.alias(), account);
             oaIds.put(config.oaId(), account);
@@ -64,6 +66,8 @@ public final class ZaloOaRegistry {
         this.configsByAlias = Collections.unmodifiableMap(accountConfigs);
         this.oauthClientsByAlias = Collections.unmodifiableMap(accountOauthClients);
         this.defaultOa = resolveDefault(builder.defaultAccount, aliases, orderedAccounts);
+        this.clock = builder.clock;
+        this.observer = builder.observer;
     }
 
     public static Builder builder() {
@@ -111,6 +115,14 @@ public final class ZaloOaRegistry {
         return oauthClientsByAlias.get(alias);
     }
 
+    Clock clock() {
+        return clock;
+    }
+
+    ZaloObserver observer() {
+        return observer;
+    }
+
     private ZaloException unknown(String lookup, String value) {
         return new ZaloException("No Zalo OA account found for " + lookup + " '" + value
                 + "'. Available aliases: " + accountsByAlias.keySet());
@@ -127,6 +139,7 @@ public final class ZaloOaRegistry {
         Objects.requireNonNull(builder.messagingEndpoint, "messagingEndpoint");
         Objects.requireNonNull(builder.zbsEndpoint, "zbsEndpoint");
         Objects.requireNonNull(builder.clock, "clock");
+        Objects.requireNonNull(builder.observer, "observer");
         requirePositive(builder.requestTimeout, "requestTimeout");
         requirePositive(builder.lockTimeout, "lockTimeout");
         if (builder.lockTimeout.compareTo(builder.requestTimeout) <= 0) {
@@ -187,6 +200,7 @@ public final class ZaloOaRegistry {
         private Duration requestTimeout = DEFAULT_REQUEST_TIMEOUT;
         private Duration lockTimeout = JdbcZaloTokenStore.DEFAULT_LOCK_TIMEOUT;
         private Clock clock = Clock.systemUTC();
+        private ZaloObserver observer = ZaloObserver.none();
         private String defaultAccount;
 
         public Builder accounts(List<ZaloAccountConfig> accounts) {
@@ -229,8 +243,15 @@ public final class ZaloOaRegistry {
             return this;
         }
 
+        /** Sets the clock for token expiry and for the timestamp check of {@link ZaloWebhookRouter}. */
         public Builder clock(Clock clock) {
             this.clock = clock;
+            return this;
+        }
+
+        /** Sets the observer of every request to Zalo and of the webhooks that {@link ZaloWebhookRouter} refuses. */
+        public Builder observer(ZaloObserver observer) {
+            this.observer = observer;
             return this;
         }
 

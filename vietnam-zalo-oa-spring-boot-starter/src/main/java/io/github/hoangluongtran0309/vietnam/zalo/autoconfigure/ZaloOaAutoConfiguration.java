@@ -11,6 +11,7 @@ import io.github.hoangluongtran0309.vietnam.zalo.ZaloOa;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloOaClient;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloOaRegistry;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloOAuthClient;
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloObserver;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloTokenManager;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloTokenStore;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookRouter;
@@ -32,6 +33,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 import javax.sql.DataSource;
 import java.net.http.HttpClient;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +73,8 @@ public class ZaloOaAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     ZaloOaRegistry zaloOaRegistry(ZaloOaProperties properties, ZaloTokenStore tokenStore, Clock clock,
-                                  @Qualifier("zaloHttpClient") HttpClient httpClient) {
+                                  @Qualifier("zaloHttpClient") HttpClient httpClient,
+                                  ObjectProvider<ZaloObserver> observer) {
         validateTimeouts(properties);
         List<ZaloAccountConfig> accounts = accountConfigs(properties);
         try {
@@ -83,6 +86,7 @@ public class ZaloOaAutoConfiguration {
                     .requestTimeout(properties.getRequestTimeout())
                     .lockTimeout(properties.getJdbc().getLockTimeout())
                     .clock(clock)
+                    .observer(observer.getIfAvailable(ZaloObserver::none))
                     .defaultAccount(normalize(properties.getDefaultAccount()))
                     .build();
         } catch (IllegalArgumentException | NullPointerException e) {
@@ -94,9 +98,11 @@ public class ZaloOaAutoConfiguration {
     @ConditionalOnMissingBean
     @Conditional(RootApplicationCredentialsCondition.class)
     ZaloOAuthClient zaloOAuthClient(ZaloOaProperties properties, Clock clock,
-                                    @Qualifier("zaloHttpClient") HttpClient httpClient) {
+                                    @Qualifier("zaloHttpClient") HttpClient httpClient,
+                                    ObjectProvider<ZaloObserver> observer) {
         return new HttpZaloOAuthClient(properties.getAppId(), properties.getSecretKey(), httpClient,
-                HttpZaloOAuthClient.DEFAULT_ENDPOINT, properties.getRequestTimeout(), clock);
+                HttpZaloOAuthClient.DEFAULT_ENDPOINT, properties.getRequestTimeout(), clock,
+                observer.getIfAvailable(ZaloObserver::none));
     }
 
     @Bean
@@ -104,7 +110,7 @@ public class ZaloOaAutoConfiguration {
     @ConditionalOnProperty(prefix = "vietnam.zalo-oa", name = "webhook.enabled", havingValue = "true")
     ZaloWebhookRouter zaloWebhookRouter(ZaloOaRegistry registry, ZaloOaProperties properties) {
         validateWebhookSecrets(properties);
-        return new ZaloWebhookRouter(registry);
+        return new ZaloWebhookRouter(registry, timestampTolerance(properties));
     }
 
     @Bean
@@ -194,6 +200,14 @@ public class ZaloOaAutoConfiguration {
             throw new ZaloException("vietnam.zalo-oa.oa-secret-key is required when "
                     + "vietnam.zalo-oa.webhook.enabled=true");
         }
+    }
+
+    private static Duration timestampTolerance(ZaloOaProperties properties) {
+        Duration tolerance = properties.getWebhook().getTimestampTolerance();
+        if (tolerance == null || tolerance.isZero() || tolerance.isNegative()) {
+            throw new ZaloException("vietnam.zalo-oa.webhook.timestamp-tolerance must be positive");
+        }
+        return tolerance;
     }
 
     private static void validateTimeouts(ZaloOaProperties properties) {

@@ -2,6 +2,8 @@ package io.github.hoangluongtran0309.vietnam.demo;
 
 import io.github.hoangluongtran0309.vietnam.zalo.HttpZaloOAuthClient;
 import io.github.hoangluongtran0309.vietnam.zalo.ZaloOAuthClient;
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloObserver;
+import io.github.hoangluongtran0309.vietnam.zalo.ZaloWebhookDeduplicator;
 import io.github.hoangluongtran0309.vietnam.zalo.autoconfigure.ZaloOaProperties;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.springframework.beans.factory.ObjectProvider;
@@ -28,7 +30,7 @@ class ZaloDemoConfiguration {
     ZaloDemoOAuthClients zaloDemoOAuthClients(ZaloOaProperties properties,
                                                ObjectProvider<ZaloOAuthClient> rootOAuthClient,
                                                @Qualifier("zaloHttpClient") HttpClient httpClient,
-                                               Clock clock) {
+                                               Clock clock, ObjectProvider<ZaloObserver> observer) {
         Map<String, ZaloOAuthClient> clients = new LinkedHashMap<>();
         ZaloOAuthClient rootClient = rootOAuthClient.getIfAvailable();
 
@@ -49,7 +51,7 @@ class ZaloDemoConfiguration {
                     client = clientsByCredentials.computeIfAbsent(credentialsKey, ignored ->
                             new HttpZaloOAuthClient(appId, secretKey, httpClient,
                                     HttpZaloOAuthClient.DEFAULT_ENDPOINT, properties.getRequestTimeout(),
-                                    clock));
+                                    clock, observer.getIfAvailable(ZaloObserver::none)));
                 }
                 clients.put(alias, client);
             });
@@ -71,6 +73,13 @@ class ZaloDemoConfiguration {
         dataSource.setUser(user);
         dataSource.setPassword(password);
         return dataSource;
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "vietnam.zalo-oa", name = "webhook.enabled", havingValue = "true")
+    @ConditionalOnProperty(prefix = "vietnam.zalo-oa", name = "token-store", havingValue = "jdbc")
+    ZaloWebhookDeduplicator zaloDemoWebhookDeduplicator(DataSource dataSource) {
+        return new JdbcZaloWebhookDeduplicator(dataSource);
     }
 
     private static String fallback(String value, String fallback) {

@@ -10,4 +10,9 @@ public record UnknownZaloWebhookEvent(String eventName, String appId, String oaI
         Objects.requireNonNull(eventName, "eventName");
         Objects.requireNonNull(rawBody, "rawBody");
     }
+
+    @Override
+    public String idempotencyKey() {
+        return oaId + ":" + eventName + ":" + ZaloWebhookVerifier.sha256Hex(rawBody);
+    }
 }

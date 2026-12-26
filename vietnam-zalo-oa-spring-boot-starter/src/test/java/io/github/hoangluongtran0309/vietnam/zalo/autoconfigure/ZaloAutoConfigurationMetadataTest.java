@@ -24,5 +24,6 @@ class ZaloAutoConfigurationMetadataTest {
 
         assertThat(metadata).containsKey(ZaloOaAutoConfiguration.class.getName());
         assertThat(metadata).containsKey(ZaloWebhookAutoConfiguration.class.getName() + ".ConditionalOnClass");
+        assertThat(metadata).containsKey(ZaloObservationAutoConfiguration.class.getName() + ".ConditionalOnClass");
     }
 }

@@ -162,7 +162,7 @@ class ZaloContractEndToEndTest {
         assertThat(tokenRows()).isOne();
         assertThat(token("oa-1").refreshToken()).isEqualTo("new-refresh-1");
 
-        String webhook = fixture("/zalo/webhook/user-text.json");
+        String webhook = webhookSentAt(clock.instant());
         HttpResponse<String> accepted = browser.send(webhook(webhook,
                         signature(webhook, "test-oa-secret-2")), HttpResponse.BodyHandlers.ofString());
         assertThat(accepted.statusCode()).isEqualTo(200);
@@ -300,9 +300,14 @@ class ZaloContractEndToEndTest {
         throw new AssertionError("Missing query parameter: " + name);
     }
 
+    private static String webhookSentAt(Instant sentAt) {
+        return fixture("/zalo/webhook/user-text.json")
+                .replace("\"timestamp\":\"1000\"", "\"timestamp\":\"" + sentAt.toEpochMilli() + "\"");
+    }
+
     private static String signature(String rawBody, String secret) {
         try {
-            String input = "app" + rawBody + "1000" + secret;
+            String input = "app" + rawBody + JsonPath.<String>read(rawBody, "$.timestamp") + secret;
             return "mac=" + HexFormat.of().formatHex(
                     MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {

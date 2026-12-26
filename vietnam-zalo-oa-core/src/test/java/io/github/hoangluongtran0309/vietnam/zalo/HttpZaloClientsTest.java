@@ -240,6 +240,23 @@ class HttpZaloClientsTest {
     }
 
     @Test
+    void identifiesTheLibraryAndItsVersionInEveryRequest() {
+        server.stubFor(post("/oauth").willReturn(okJson(fixture("oauth-code-token.json"))));
+        server.stubFor(post("/oa-message").willReturn(okJson(fixture("oa-message-success.json"))));
+        server.stubFor(post("/zbs").willReturn(okJson(fixture("zbs-message-success.json"))));
+
+        oauth().exchangeAuthorizationCode("code", "verifier");
+        oauth().refresh("refresh");
+        new HttpZaloOaClient(manager(), HttpClient.newHttpClient(), uri("/oa-message"), Duration.ofSeconds(2))
+                .sendConsultationText(new ZaloConsultationTextRequest("user-1", "Xin chào"));
+        new HttpZaloZbsClient(manager(), HttpClient.newHttpClient(), uri("/zbs"), Duration.ofSeconds(2))
+                .sendTemplateByPhone(new ZbsPhoneTemplateRequest("84912345678", "template", Map.of(), "tracking"));
+
+        server.verify(4, postRequestedFor(anyUrl())
+                .withHeader("User-Agent", matching("vietnam-integrations/\\d+\\.\\d+\\.\\d+[0-9A-Za-z.-]*")));
+    }
+
+    @Test
     void acceptsMessageLengthAndTrackingIdBoundaries() {
         assertThatCode(() -> new ZaloConsultationTextRequest("user", "x".repeat(2_000)))
                 .doesNotThrowAnyException();

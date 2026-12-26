@@ -43,9 +43,13 @@ Mỗi thao tác phải dùng dữ liệu test riêng để dễ nhận biết ca
 | 12 | Test user xem tin để nhận `user_seen_message`. | `webhook-user-seen-message`. | Tên field message ID, `sent_time`/timestamp và vị trí OA ID. | |
 | 13 | Nếu có hai OA, gửi một webhook thật từ mỗi OA vào cùng endpoint. | Hai file webhook, `session.json` có hai alias đã pseudonym. | OA ID định tuyến theo event; chữ ký dùng secret theo OA hay theo App. | |
 | 14 | `ZaloConsultationTextRequest` chặn ở 2.000 UTF-16 unit, bảo thủ hơn cách đếm theo code point. Gửi một tin Tư vấn có emoji ngoài BMP và dài đúng 2.000 UTF-16 unit để xác nhận Zalo chấp nhận. | `http-POST-v3-0-oa-message-cs`. | Zalo có chấp nhận request ở đúng giới hạn an toàn mà client đang áp dụng không. | |
+| 15 | Chặn kết nối tới endpoint webhook, ví dụ đóng cổng trên máy chủ test, rồi test user gửi một tin vào OA. Mở lại sau khoảng 10 phút và chờ ít nhất 2 giờ. Không dùng cách tắt tunnel, vì nhà cung cấp tunnel vẫn có thể nhận kết nối. | `webhook-user-send-text` sau khi mở lại, có `responseStatus` là 401 nếu `timestamp` đã quá dung sai. | Lần gửi lại có giữ `timestamp` và message ID ban đầu không; Zalo gửi lại sau bao lâu; header nào được thêm. | |
+| 16 | Dừng PostgreSQL để endpoint trả 500, rồi test user gửi một tin vào OA. Bật lại PostgreSQL và chờ ít nhất 2 giờ. | `webhook-user-send-text` đầu tiên có `responseStatus` là 500. | Zalo có gửi lại sau khi endpoint trả 500 không. | |
 
-Không chạy kịch bản 3, 5 hoặc 7 trên dữ liệu production. Mỗi thao tác không idempotent chỉ thực hiện một lần;
-nếu timeout sau khi đã gửi thì ghi nhận kết quả không xác định, không tự gửi lại.
+Không chạy kịch bản 3, 5, 7, 15 hoặc 16 trên dữ liệu production. Mỗi thao tác không idempotent chỉ thực hiện một lần;
+nếu timeout sau khi đã gửi thì ghi nhận kết quả không xác định, không tự gửi lại. Sau kịch bản 15 và 16, kiểm tra
+webhook của OA còn bật, vì
+[Zalo có thể tắt webhook lỗi nhiều lần](https://docs.zaloplatforms.com/docs/OA/webhook/tong-quan).
 
 ## Câu hỏi và kịch bản trả lời
 
@@ -61,6 +65,9 @@ nếu timeout sau khi đã gửi thì ghi nhận kết quả không xác định
 | `expires_in` là JSON string hay number? | 1, 2 | Kiểu node JSON trong response OAuth. |
 | Field message ID và `sent_time` của OA là gì/kiểu gì? | 4, 5 | Response OA và webhook liên quan; kiểm `message_id`, `msg_id`, `sent_time`, `timestamp`. |
 | Field message ID và `sent_time` của ZBS là gì/kiểu gì? | 6, 7 | Response ZBS; kiểm `msg_id`, `message_id`, `sent_time`. |
+| Webhook gửi lại có giữ `timestamp` ban đầu không? | 15 | So `timestamp` và pseudonym message ID giữa các file; đối chiếu `capturedAt` để biết khoảng cách. |
+| Zalo có gửi lại webhook sau HTTP 500 không? | 16 | Có thêm file cùng pseudonym message ID sau file có `responseStatus` 500 hay không. |
+| Vượt hạn mức gọi API trả mã lỗi nào, ở OA và ZBS? | — | Không chủ động gọi dồn để tạo lỗi này. Đối chiếu bảng mã lỗi chính thức; nếu gặp trong lúc chạy, ghi lại HTTP status, `error` và `message`. |
 
 Sau khi tắt demo, đọc `session.json.defaultFields`. Mỗi field xuất hiện ở đây cần được xem lại để quyết định mở rộng
 danh sách KEEP/PSEUDONYM/SECRET; không tự coi field chưa phân loại là an toàn.

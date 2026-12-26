@@ -36,7 +36,8 @@ class ZaloConfigurationMetadataTest {
                 "vietnam.zalo-oa.request-timeout",
                 "vietnam.zalo-oa.jdbc.lock-timeout",
                 "vietnam.zalo-oa.webhook.enabled",
-                "vietnam.zalo-oa.webhook.path"
+                "vietnam.zalo-oa.webhook.path",
+                "vietnam.zalo-oa.webhook.timestamp-tolerance"
         ).forEach(property -> assertThat(metadata).contains("\"name\": \"" + property + "\""));
     }
 }

@@ -39,6 +39,9 @@ Nguồn chính thức:
 </dependency>
 ```
 
+Các phần [Khi gửi lỗi](#khi-gửi-lỗi), [Chống phát lại](#chống-phát-lại), [Chống xử lý trùng](#chống-xử-lý-trùng) và
+[Giám sát](#8-giám-sát) cần 0.4.0 trở lên. Bản cũ hơn không so `timestamp` của webhook với đồng hồ.
+
 ```yaml
 vietnam:
   zalo-oa:
@@ -54,6 +57,7 @@ vietnam:
     webhook:
       enabled: true
       path: /webhooks/zalo
+      timestamp-tolerance: 5m
 ```
 
 Không đưa credential vào YAML trong Git. Dùng secret manager hoặc environment variables.
@@ -121,6 +125,7 @@ Token vẫn được lưu và khóa độc lập theo `oaId`, kể cả khi nhi�
 | `vietnam.zalo-oa.jdbc.lock-timeout` | Không | Không | Không | `15s` |
 | `vietnam.zalo-oa.webhook.enabled` | Không | Không | Phải đặt `true` | `false` |
 | `vietnam.zalo-oa.webhook.path` | Không | Không | Không | `/webhooks/zalo` |
+| `vietnam.zalo-oa.webhook.timestamp-tolerance` | Không | Không | Không | `5m` |
 
 Starter dừng khởi động và nêu đúng tên thuộc tính khi cấu hình bắt buộc bị thiếu hoặc rỗng. Cấu hình một OA luôn cần
 `oa-id` cấp gốc; cấu hình map luôn cần `oa-id` cho từng account. Có thể bỏ credential khỏi properties khi ứng dụng
@@ -136,9 +141,10 @@ Liquibase hoặc công cụ migration hiện có. Starter **không** tự tạo 
 chỉ cấp quyền `SELECT/INSERT/UPDATE` cần thiết cho application role, không log/query token trong công cụ quan sát.
 
 `token-store: jdbc` dùng row lock để chỉ một instance sử dụng refresh token một lần. Nếu refresh gặp lỗi mạng với
-kết quả không xác định, thư viện không retry; hãy kiểm tra kết nối và cấp quyền OAuth lại. `jdbc.lock-timeout` phải
-lớn hơn `request-timeout`, vì instance đang giữ row lock có thể chờ Zalo tới hết request timeout. Hết thời gian chờ
-lock sẽ báo rõ instance khác đang refresh token thay vì chờ vô hạn.
+kết quả không xác định, thư viện không tự gọi lại. Ứng dụng có thể gọi lại vì tin chưa được gửi; nếu Zalo đã dùng
+refresh token cũ thì lần gọi lại báo lỗi và cần cấp quyền OAuth lại. `jdbc.lock-timeout` phải lớn hơn
+`request-timeout`, vì instance đang giữ row lock có thể chờ Zalo tới hết request timeout. Hết thời gian chờ lock sẽ
+báo rõ instance khác đang refresh token thay vì chờ vô hạn.
 
 ## 3. OAuth + PKCE
 
@@ -199,8 +205,34 @@ Key trong `templateData` không được để trống. Value hỗ trợ `String
 `Integer`/`Long`/`Short`/`Byte`/`BigInteger` và `BigDecimal`; không nhận `Double`, `Float` hoặc object tùy ý.
 `BigDecimal` được gửi dưới dạng số thập phân thường, không dùng ký pháp số mũ.
 
-`trackingId` dài tối đa 48 ký tự và nên duy nhất theo business operation. Client không tự retry; caller phải quyết
-định retry theo trạng thái nghiệp vụ để tránh gửi trùng.
+`trackingId` dài tối đa 48 ký tự và nên duy nhất theo business operation.
+
+### Khi gửi lỗi
+
+Thư viện không bao giờ tự gửi lại. `ZaloApiException` có hai cờ để ứng dụng quyết định:
+
+| `isRetryable()` | `isOutcomeUnknown()` | Tình trạng | Việc nên làm |
+|---|---|---|---|
+| `true` | không cần xét | Tin chưa được gửi: không kết nối được tới Zalo, vượt hạn mức gọi API, hoặc chưa rõ kết quả refresh token | Gọi lại sau một khoảng chờ |
+| `false` | `true` | Tin **có thể đã được gửi**: timeout, mất kết nối, HTTP 5xx hoặc response không đọc được | Không gửi lại ngay; với ZBS, đối chiếu `trackingId` trong `MessageDeliveredEvent` |
+| `false` | `false` | Zalo từ chối | Sửa request, quyền hoặc cấp quyền OAuth lại |
+
+```java
+try {
+    zaloZbsClient.sendTemplateByPhone(request);
+} catch (ZaloApiException e) {
+    if (e.isRetryable()) {
+        outbox.retryLater(request.trackingId());
+    } else if (e.isOutcomeUnknown()) {
+        outbox.checkDelivery(request.trackingId()); // Tin có thể đã tới người nhận.
+    } else {
+        outbox.fail(request.trackingId(), e.apiErrorCode());
+    }
+}
+```
+
+`outbox` là hàng đợi của ứng dụng. Các `ZaloException` khác, ví dụ chưa có token hoặc lỗi database token, xảy ra
+trước khi tin được gửi.
 
 ## 5. Webhook
 
@@ -211,17 +243,69 @@ không phải JSON UTF-8 hợp lệ vẫn bị từ chối.
 ```java
 @EventListener
 void onUserText(UserTextMessageEvent event) {
-    // Handler phải idempotent vì Zalo có thể retry webhook.
+    // Cùng một event có thể đến nhiều lần; xem phần chống xử lý trùng.
 }
 ```
 
-Các event typed trong 0.2.0: user text, follow, unfollow, delivered và seen. Event mới/chưa hỗ trợ trở thành
-`UnknownZaloWebhookEvent` và vẫn trả HTTP 200. Thiếu/sai signature trả 401; body lỗi trả 400; exception từ
-listener được controller bắt và trả 500 để Zalo retry. Response lỗi có body rỗng, không chứa payload hay
+Các event typed: user text, follow, unfollow, delivered và seen. Event mới/chưa hỗ trợ trở thành
+`UnknownZaloWebhookEvent` và vẫn trả HTTP 200. Thiếu/sai signature hoặc `timestamp` ngoài dung sai trả 401; body lỗi
+trả 400; exception từ listener được controller bắt và trả 500. Response lỗi có body rỗng, không chứa payload hay
 chi tiết exception.
 
-Starter chưa chống replay: cùng một payload hợp lệ gửi lại vẫn được chấp nhận. Listener phải idempotent
-theo `msg_id`, hoặc theo tổ hợp `event_name` + `timestamp` + sender đối với event không có `msg_id`.
+> [!IMPORTANT]
+> Đừng trông vào việc Zalo gửi lại khi listener lỗi.
+> [Trang webhook của Zalo](https://docs.zaloplatforms.com/docs/OA/webhook/tong-quan) chỉ nói gửi lại khi không mở
+> được kết nối tới URL, và yêu cầu trả 200 trong 2 giây. Listener nên lưu event vào database rồi để worker xử lý phần
+> còn lại. Nội dung trang này được đọc qua kết quả tìm kiếm ngày 2026-12-25, chưa kiểm với OA thật.
+
+### Chống phát lại
+
+Webhook ký đúng nhưng có `timestamp` lệch quá 5 phút so với đồng hồ máy chủ, về trước hoặc về sau, bị từ chối. Đổi
+dung sai bằng `vietnam.zalo-oa.webhook.timestamp-tolerance`; giá trị phải lớn hơn 0. Đồng bộ đồng hồ bằng NTP, vì
+máy chủ lệch giờ quá dung sai sẽ từ chối mọi webhook.
+
+Cũng theo trang trên, khi không mở được kết nối, Zalo gửi lại nội dung cũ sau 30 giây, 5, 15, 30 phút và 1 giờ. Nếu
+`timestamp` cũng giữ nguyên, dung sai mặc định sẽ từ chối các lần gửi muộn. Để nhận cả các lần đó, đặt dung sai `2h`
+và bật chống xử lý trùng.
+
+### Chống xử lý trùng
+
+Trong khoảng dung sai, cùng một webhook vẫn có thể đến nhiều lần, và mặc định starter xử lý mọi lần. Để chỉ xử lý
+một lần, khai báo bean `ZaloWebhookDeduplicator` lưu `idempotencyKey()` trong cùng transaction với thay đổi của
+listener, giống cách [đối soát VietQR](../vietqr/reconciliation.md#chống-xử-lý-trùng):
+
+```sql
+CREATE TABLE processed_zalo_webhook (
+    idempotency_key VARCHAR(255) PRIMARY KEY,
+    processed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+```java
+@Bean
+ZaloWebhookDeduplicator zaloWebhookDeduplicator(JdbcClient jdbc, TransactionTemplate transactions) {
+    return (event, handler) -> transactions.executeWithoutResult(status -> {
+        int inserted = jdbc.sql("""
+                        INSERT INTO processed_zalo_webhook (idempotency_key) VALUES (:key)
+                        ON CONFLICT DO NOTHING
+                        """)
+                .param("key", event.idempotencyKey())
+                .update();
+        if (inserted == 1) {
+            handler.run();
+        }
+    });
+}
+```
+
+Khóa có dạng `oaId:event_name:msg_id`. Event không có `msg_id` dùng `timestamp` và người gửi; event chưa hỗ trợ dùng
+SHA-256 của raw body.
+
+- Listener phải chạy đồng bộ và dùng cùng `DataSource`. Khi listener ném exception, khóa được rollback nên lần giao
+  sau, nếu có, vẫn được xử lý. Lỗi trong listener `@Async` hoặc `@TransactionalEventListener` (mặc định chạy sau
+  commit) không rollback được khóa, nên event đó coi như đã xử lý.
+- Tin đã gửi qua Zalo không rollback được. Hãy lưu tin cần gửi trong transaction rồi để worker gửi sau khi commit.
+- Khóa cũ hơn hai lần dung sai có thể xóa, vì webhook tương ứng không còn được chấp nhận.
 
 ## 6. Mức độ kiểm chứng
 
@@ -236,7 +320,9 @@ chính sách gửi tin, hạn mức, giao nhận thực tế hoặc capture từ
 | Tin Tư vấn: validate request, escape Unicode/control character, serialize body và parse response. | Gọi HTTP thật của demo; WireMock nhận đúng một lệnh với access token sau refresh. | Gửi tới test user đủ điều kiện và xác nhận chính sách/quyền/giao nhận. `TODO(v0.2)`: xác minh giới hạn 2.000 ký tự được Zalo đếm theo code point hay UTF-16 unit. |
 | ZBS: chuẩn hóa cấu trúc số điện thoại, giới hạn tracking ID, kiểu scalar và dạng số thập phân. | Gọi HTTP thật của demo; WireMock nhận đúng một lệnh ZBS với số đã chuẩn hóa và access token đúng. | Gửi template đã duyệt tới số test và kiểm tra giao nhận. `TODO(v0.2)`: xác minh chính xác định dạng số điện thoại ZBS và việc mọi template parameter có bắt buộc là chuỗi hay không. |
 | Webhook: chữ ký trên raw body, UTF-8, typed event, router nhiều OA, status 200/400/401/500. | Payload fixture của OA thứ hai với secret thứ hai trả 200 và monitor hiện đúng `oaId`; cùng payload ký bằng secret OA thứ nhất trả 401. | Nhận capture thật từ từng OA. `TODO(v0.2)`: xác minh OA ID nằm ở sender/recipient theo từng event, OA Secret Key thuộc OA hay App, và `Content-Type` Zalo thực gửi. |
-| Lỗi API, timeout và quy tắc không tự retry được kiểm ở từng client; dữ liệu nhạy cảm được kiểm tra khi `toString()`. | Toàn bộ luồng demo chạy qua random port, cùng migration V1 và `token-store=jdbc`; DB được kiểm sau từng chặng. | Xác nhận mã lỗi, payload và header thực tế có khớp tài liệu tại thời điểm release; redact capture trước khi đưa vào fixture. |
+| Chống phát lại và chống xử lý trùng: biên của dung sai, lý do từ chối, khóa của từng loại event. | Webhook đến lại, đến song song hoặc đến lại sau khi listener lỗi chỉ được xử lý thành công một lần; phát lại sau 5 phút trả 401. | Quan sát webhook được gửi lại. `TODO(v0.4)`: xác minh lần gửi lại có giữ `timestamp` ban đầu không, và Zalo có gửi lại sau HTTP 500 không. |
+| Lỗi API, timeout, cờ `isRetryable()`/`isOutcomeUnknown()` và quy tắc không tự retry được kiểm ở từng client; dữ liệu nhạy cảm được kiểm tra khi `toString()`. | Toàn bộ luồng demo chạy qua random port, cùng migration V1 và `token-store=jdbc`; DB được kiểm sau từng chặng. | Xác nhận mã lỗi, payload và header thực tế có khớp tài liệu tại thời điểm release; redact capture trước khi đưa vào fixture. `TODO(v0.4)`: xác minh `-32` là mã duy nhất khi vượt hạn mức gọi API, kể cả với ZBS. |
+| Giám sát: tên metric, tag, và nội dung lỗi gửi tin không vào trace. | Actuator của demo đếm đúng request theo kết quả, lần refresh token và webhook bị từ chối. | Không cần OA thật. |
 
 ## 7. Chạy demo và nghiệm thu thật
 
@@ -253,7 +339,10 @@ export ZALO_WEBHOOK_ENABLED=true
 ```
 
 Với PostgreSQL, chạy migration trước rồi thêm `ZALO_TOKEN_STORE=jdbc`, `ZALO_JDBC_URL`, `ZALO_JDBC_USER` và
-`ZALO_JDBC_PASSWORD`.
+`ZALO_JDBC_PASSWORD`. Khi đó demo tự tạo bảng `processed_zalo_webhook` để chống xử lý trùng webhook.
+
+Xem [metrics](#8-giám-sát) của demo tại `/actuator/metrics/zalo.client.requests` và
+`/actuator/metrics/zalo.webhook.rejections`; mỗi metric chỉ xuất hiện sau lần ghi đầu tiên.
 
 Để nghiệm thu với OA thật mà không ghi dữ liệu thô xuống đĩa, đặt `ZALO_CAPTURE_DIR` tới một thư mục **nằm ngoài
 mọi cây Git**. Demo sẽ ghi request/response Zalo và webhook đã redact vào một thư mục phiên; khi không đặt biến này,
@@ -269,7 +358,30 @@ Checklist release:
 - Payload bị sửa hoặc signature sai phải bị từ chối.
 - Redact toàn bộ token, số điện thoại và user ID trước khi thêm response thật làm test vector.
 
-## 8. Giới hạn 0.2.0
+## 8. Giám sát
 
-Chưa hỗ trợ ZBS qua UID, quản lý template, media, broadcast, quota/status, Journey, MySQL, webhook deduplication
-hoặc tự mã hóa token cấp ứng dụng.
+Khi ứng dụng có `ObservationRegistry`, ví dụ từ `spring-boot-starter-actuator`, starter ghi metrics qua Micrometer
+Observation. Nếu ứng dụng bật tracing, mỗi request gửi tới Zalo cũng là một span.
+
+| Metric | Tag | Ý nghĩa |
+|---|---|---|
+| `zalo.client.requests` | `operation`, `outcome` | Số request gửi tới Zalo và độ trễ |
+| `zalo.webhook.rejections` | `reason` | Số webhook bị từ chối; phần thời gian không có ý nghĩa |
+
+- `operation`: `exchange_authorization_code`, `refresh_token`, `send_consultation_text` hoặc `send_zbs_template`. Số
+  lần refresh token là số request có `operation=refresh_token`.
+- `outcome`: `success`, `rejected` khi Zalo trả lỗi, `not_sent` khi không kết nối được, hoặc `unknown` khi Zalo có
+  thể đã xử lý request.
+- `reason`: `malformed_body`, `unknown_account`, `app_id_mismatch`, `invalid_signature`,
+  `timestamp_out_of_tolerance` hoặc `unreadable_event`.
+
+Tag và span không chứa số điện thoại hay user ID; nội dung lỗi Zalo trả về khi gửi tin cũng bị bỏ khỏi span. Đặt
+`management.observations.enable.zalo=false` để tắt. Bean `ZaloObserver` của ứng dụng thay thế adapter này; với Java
+thuần, truyền observer qua `ZaloOaRegistry.builder().observer(...)`.
+
+Mọi request gửi tới Zalo có header `User-Agent: vietnam-integrations/<phiên bản>`.
+
+## 9. Giới hạn
+
+Chưa hỗ trợ ZBS qua UID, quản lý template, media, broadcast, quota/status, Journey, MySQL hoặc tự mã hóa token cấp
+ứng dụng.

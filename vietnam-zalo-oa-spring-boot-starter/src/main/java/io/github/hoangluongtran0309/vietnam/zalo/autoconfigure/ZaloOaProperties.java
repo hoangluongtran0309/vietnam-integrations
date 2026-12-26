@@ -140,14 +140,25 @@ public class ZaloOaProperties {
         /** HTTP path receiving Zalo OA webhook POST requests. */
         private String path = "/webhooks/zalo";
 
+        /**
+         * Largest accepted difference between a webhook timestamp and the current time, in either direction. Requests
+         * outside it are rejected as replays. Must be positive.
+         */
+        private Duration timestampTolerance = Duration.ofMinutes(5);
+
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
         public String getPath() { return path; }
         public void setPath(String path) { this.path = path; }
+        public Duration getTimestampTolerance() { return timestampTolerance; }
+        public void setTimestampTolerance(Duration timestampTolerance) {
+            this.timestampTolerance = timestampTolerance;
+        }
 
         @Override
         public String toString() {
-            return "Webhook[enabled=" + enabled + ", path=" + path + "]";
+            return "Webhook[enabled=" + enabled + ", path=" + path
+                    + ", timestampTolerance=" + timestampTolerance + "]";
         }
     }
 }

@@ -4,9 +4,45 @@
 
 ## [Unreleased]
 
+Zalo OA/ZBS vẫn là **Preview** theo [ADR-0010](docs/adr/0010-preview-releases.md). Ngoài sáu điểm đã nêu ở 0.2.0, bản
+này có thêm ba điểm chưa xác minh với OA thật: webhook Zalo gửi lại có giữ `timestamp` ban đầu hay không; Zalo có gửi
+lại webhook sau HTTP 500 hay không; mã lỗi khi vượt hạn mức gọi API. Xem
+[mức độ kiểm chứng](docs/zalo/README.md#6-mức-độ-kiểm-chứng).
+
+### Added
+
+- Zalo: `ZaloWebhookVerifier` có constructor nhận `Clock` và dung sai timestamp; `ZaloWebhookRouter` có constructor nhận
+  dung sai và dùng đồng hồ của `ZaloOaRegistry`. Dung sai phải lớn hơn 0.
+- Zalo starter: property `vietnam.zalo-oa.webhook.timestamp-tolerance`, mặc định `5m`.
+- Zalo: `ZaloWebhookRejectedException.reason()` cho biết lý do từ chối qua enum `ZaloWebhookRejectionReason`.
+- Zalo: `ZaloWebhookEvent.idempotencyKey()` trả khóa `oaId:event_name:msg_id` và SPI `ZaloWebhookDeduplicator` để ứng
+  dụng chống xử lý trùng. Thư viện không lưu khóa; mặc định mọi lần giao đều được xử lý.
+- Zalo starter: controller webhook publish event qua bean `ZaloWebhookDeduplicator`, thay được bằng bean của ứng dụng.
+- Zalo: `ZaloApiException.isRetryable()` cho biết có thể gọi lại mà không gửi trùng tin, và `isOutcomeUnknown()` cho
+  biết Zalo có thể đã xử lý request. Thư viện vẫn không tự gửi lại.
+- Zalo: mọi request gửi tới Zalo có header `User-Agent: vietnam-integrations/<phiên bản>`.
+- Zalo: SPI `ZaloObserver` báo từng request gửi tới Zalo kèm kết quả và từng webhook bị từ chối kèm lý do. Core không
+  phụ thuộc thư viện giám sát nào.
+- Zalo starter: khi ứng dụng có `ObservationRegistry`, ví dụ từ Spring Boot Actuator, starter ghi số request, độ trễ và
+  số webhook bị từ chối qua Micrometer Observation. Tag không chứa số điện thoại hay user ID.
+
 ### Changed
 
+- **Breaking:** Zalo chống phát lại webhook: request ký đúng nhưng có `timestamp` lệch quá 5 phút so với đồng hồ, về
+  trước hoặc về sau, không còn được chấp nhận. Mọi method `verify` của `ZaloWebhookVerifier` trả `false`,
+  `ZaloWebhookRouter` ném `ZaloWebhookRejectedException` và starter trả 401.
+- Zalo: khi không đọc được response gửi tin, `ZaloApiException.operation()` trả tên thao tác gửi thay cho
+  `parse message response`.
 - Build và kiểm thử với ZXing 3.6.0. ZXing vẫn là dependency tùy chọn; bản 3.5.3 đang dùng không bắt buộc phải nâng.
+
+### Nâng cấp từ 0.3.1
+
+- Đồng bộ đồng hồ máy chủ bằng NTP. Máy chủ lệch giờ quá dung sai sẽ từ chối mọi webhook.
+- Code gọi `new ZaloWebhookVerifier(appId, oaSecretKey)` với payload cũ, ví dụ trong test hoặc công cụ xử lý lại, cần
+  dùng constructor mới và truyền `Clock` đặt tại thời điểm của payload.
+- Nếu cần nhận webhook đến muộn hơn 5 phút, tăng `vietnam.zalo-oa.webhook.timestamp-tolerance` hoặc truyền dung sai
+  lớn hơn cho verifier và router, đồng thời bật chống xử lý trùng.
+  [Hướng dẫn](docs/zalo/README.md#chống-phát-lại).
 
 ## [0.3.1] - 2026-12-25
 

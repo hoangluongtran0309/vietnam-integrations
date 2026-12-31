@@ -56,7 +56,7 @@
     <!-- Release plugins. Keep in sync with vietnam-bom/pom.xml (the BOM does not inherit this parent). -->
     <central-publishing.version>0.11.0</central-publishing.version>
     <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
-    <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
+    <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
     <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
